@@ -118,6 +118,17 @@ tr.tot td{font-weight:600;border-bottom:0}
 #gres{list-style:none;margin:8px 0 0;padding:0}#gres li{padding:8px 0;border-top:1px solid var(--line);font-size:15px}#gres li:first-child{border-top:0}
 #toast{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}
 #toast.show{opacity:1}
+.pv{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:10px;display:grid;gap:8px}
+.pv label{margin:0;font-size:12px}.pv label input,.pv label select,.pv label textarea{margin-top:3px}
+.pvh{display:flex;justify-content:space-between;align-items:center}.pvh b{font-size:13px;color:var(--rose);text-transform:none}
+.pvg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.stp{display:flex;gap:4px;margin-top:3px}.stp button{min-width:44px;padding:0;font-size:20px}.stp input{text-align:center;margin:0}
+.pvt{color:var(--warn)}
+.pva{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px}.pva button{min-height:38px;min-width:64px}
+#gduv{margin-top:10px;padding:10px 12px;border:1px solid var(--warn);border-radius:12px;color:var(--warn);font-size:14px}
+#gmic2{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
+#gmic2.live{background:#e5484d;border-color:#e5484d;color:#fff}
+
 .hide{display:none!important}
 .stat{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px}
 .stat div{font-size:13px;color:var(--mut)}.stat b{display:block;font-size:20px;color:var(--ink);font-weight:500;white-space:nowrap}
@@ -262,19 +273,22 @@ tr.tot td{font-weight:600;border-bottom:0}
 <div id="recbar" class="hide" role="status"><span class="dot"></span><span id="rectxt"></span></div>
 <div id="fabs"><button id="gkb" class="hide" aria-label="Digitar"></button><button id="gfab" class="hide" aria-label="Segure para falar"></button></div>
 <div id="gsheet" class="hide" role="dialog" aria-label="Falar ou anotar">
-  <div class="row between"><h2 style="margin:0">Fale o que quiser</h2><button class="ghost x" id="gclose" aria-label="Fechar">✕</button></div>
+  <div class="row between"><h2 style="margin:0" id="gtitle">Fale o que quiser</h2><button class="ghost x" id="gclose" aria-label="Fechar">✕</button></div>
   <div id="gkey" class="hide">
     <div class="meta" style="margin:6px 0 10px">Primeiro passo, só uma vez: cole aqui a chave gratuita do Gemini (crie em aistudio.google.com/apikey).</div>
     <div class="row"><input id="gkeyin" placeholder="Cole a chave aqui" aria-label="Chave do Gemini" autocomplete="off"><button class="pri" id="gkeysave">Salvar</button></div>
   </div>
   <div id="gmain">
-  <div class="meta" style="margin:6px 0 10px">Gastos, receitas, tarefas, como está o dia. Ex: "gastei 45 no mercado no Pix, amanhã de manhã preciso gravar o Reels, hoje o dia foi produtivo".</div>
+  <div class="meta" id="ghint" style="margin:6px 0 10px">Segure o botão Falar e diga gastos, receitas, tarefas ou como está o dia. Ex: "gastei 45 no mercado no Pix, dentista amanhã às 10, comprei um celular de 1.000 em 10 vezes".</div>
   <div class="live-text" id="glive"></div>
-  <textarea id="gtext" placeholder="Fale ou digite aqui. No celular, use o microfone do teclado." aria-label="Texto para organizar"></textarea>
-  <div class="row" style="margin-top:10px;flex-wrap:wrap">
-    <button type="button" class="mic hide" id="gmic2"></button>
-    <button class="pri" id="gorg" style="flex:1">Organizar e registrar</button>
+  <div id="gduv" class="hide"></div>
+  <div id="gprev"></div>
+  <div class="row hide" id="gacts" style="margin:12px 0 4px">
+    <button type="button" class="mic" id="gmic2" aria-label="Segure para corrigir por voz"></button>
+    <button class="pri" id="gconf" style="flex:1">Confirmar e salvar</button>
   </div>
+  <textarea id="gtext" placeholder="Ou digite aqui" aria-label="Texto para organizar" style="margin-top:8px"></textarea>
+  <div class="row" style="margin-top:8px"><button id="gorg" style="flex:1">Organizar</button></div>
   <div class="meta" id="gstatus" style="margin-top:12px"></div>
   <ul id="gres"></ul>
   <button id="gundo" class="hide" style="margin-top:10px;width:100%">Desfazer este registro</button>
@@ -499,22 +513,23 @@ if(await run('adicionar','Rotina',{periodo:$('#r-per').value,hora:$('#r-hora').v
 $('#f-dtype').onsubmit=async ev=>{ev.preventDefault();const t=$('#dtype').value.trim();if(!t)return;$('#dtype').value='';
 if(await run('adicionar','Diario',{data:TODAY,hora:hhmm(),texto:t,humor:0}))toast('Registrado no diário')};
 
-/* ---------- botão Falar: segure para falar (ou toque para começar e toque para enviar) ---------- */
+/* ---------- botão Falar: segure para falar; prévia editável; corrigir; confirmar ---------- */
 const MIC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
 const KBD='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" width="20" height="20"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg>';
 const CAN_REC=!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder);
-let mr=null,chunks=[],listening=false,busy=false,undo=null,stream=null,t0=0,timer=null,cancel=false,starting=false,wantStop=false,pressT=0,tapMode=false,idleT=null;
-const KB_HINT='Se o microfone não funcionar, use o microfone do teclado nesta caixa e toque em "Organizar e registrar".';
+let mr=null,chunks=[],listening=false,busy=false,undo=null,stream=null,t0=0,timer=null,cancel=false,starting=false,wantStop=false,pressT=0,tapMode=false,idleT=null,modo='novo',PREV=null;
+const KB_HINT='Se o microfone não funcionar, digite na caixa abaixo.';
 function bar(txt,proc){const b=$('#recbar');if(!txt){b.classList.add('hide');return}$('#rectxt').textContent=txt;b.classList.toggle('proc',!!proc);b.classList.remove('hide')}
-function micUI(){$('#gfab').innerHTML=MIC+(listening?(tapMode?'Enviar':'Solte'):'Falar');$('#gfab').classList.toggle('live',listening);
-$('#gmic2').innerHTML=MIC+(listening?'Parar':'Gravar de novo');$('#gmic2').classList.toggle('live',listening)}
+function micUI(){const f=listening&&modo==='novo',c=listening&&modo==='corrigir';
+$('#gfab').innerHTML=MIC+(f?(tapMode?'Enviar':'Solte'):'Falar');$('#gfab').classList.toggle('live',f);
+$('#gmic2').innerHTML=MIC+(c?(tapMode?'Enviar':'Solte'):'Corrigir');$('#gmic2').classList.toggle('live',c)}
 function abrir(){$('#gsheet').classList.remove('hide');keyUI()}
 function kb(msg){abrir();bar('');$('#glive').textContent=msg||KB_HINT;$('#gtext').focus()}
 function soltarMic(){clearTimeout(idleT);if(stream){try{stream.getTracks().forEach(t=>t.stop())}catch(e){}stream=null}}
 async function pegarMic(){if(stream&&stream.getTracks().some(t=>t.readyState==='live'))return stream;
 stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,channelCount:1}});return stream}
-async function startRec(){if(busy||listening||starting)return;if(!CAN_REC){kb('Este navegador não grava áudio. '+KB_HINT);return}
-starting=true;wantStop=false;cancel=false;clearTimeout(idleT);bar('Abrindo o microfone...');
+async function startRec(m){if(busy||listening||starting)return;if(!CAN_REC){kb('Este navegador não grava áudio. '+KB_HINT);return}
+modo=m;starting=true;wantStop=false;cancel=false;clearTimeout(idleT);bar('Abrindo o microfone...');
 try{await pegarMic()}catch(e){starting=false;kb((e&&e.name==='NotAllowedError'?'O microfone foi bloqueado. No iPhone: Ajustes > Apps > Safari > Microfone > Permitir. ':'Não consegui acessar o microfone. ')+KB_HINT);return}
 if(wantStop&&!tapMode){starting=false;bar('');toast('Segure o botão enquanto fala.');idleT=setTimeout(soltarMic,60000);return}
 const pref=['audio/mp4','audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus'];
@@ -525,50 +540,101 @@ mr.onstop=()=>{clearInterval(timer);const dur=Date.now()-t0;listening=false;tapM
  if(cancel){bar('');return}
  const type=(mr.mimeType||mime||'audio/mp4');const blob=new Blob(chunks,{type});
  if(blob.size<1200||dur<700){bar('');toast('Muito curto. Segure o botão enquanto fala.');return}
- organizeAudio(blob,type)};
+ enviarAudio(blob,type)};
 mr.start(250);listening=true;starting=false;t0=Date.now();micUI();
 try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}
-const tick=()=>{const s=Math.floor((Date.now()-t0)/1000);bar('Gravando '+Math.floor(s/60)+':'+pad(s%60)+(tapMode?' · toque em Enviar':' · solte para enviar'));if(s>=300)stopRec()};
+const tick=()=>{const s=Math.floor((Date.now()-t0)/1000);bar((modo==='corrigir'?'Corrigindo ':'Gravando ')+Math.floor(s/60)+':'+pad(s%60)+(tapMode?' · toque em Enviar':' · solte para enviar'));if(s>=300)stopRec()};
 tick();timer=setInterval(tick,250);
 if(wantStop&&!tapMode)stopRec()}
 function stopRec(){if(starting){wantStop=true;return}try{if(mr&&mr.state!=='inactive')mr.stop()}catch(e){}}
-const fab=$('#gfab');
-fab.addEventListener('pointerdown',e=>{e.preventDefault();if(listening&&tapMode){stopRec();return}pressT=Date.now();tapMode=false;startRec()});
-const soltou=()=>{if(!pressT)return;const dt=Date.now()-pressT;pressT=0;if(dt<350){tapMode=true;wantStop=false;micUI();if(listening)bar('Gravando · toque em Enviar');return}stopRec()};
-fab.addEventListener('pointerup',soltou);fab.addEventListener('pointercancel',soltou);
-fab.addEventListener('contextmenu',e=>e.preventDefault());
+function segurar(el,m){
+ el.addEventListener('pointerdown',e=>{e.preventDefault();if(listening&&tapMode){stopRec();return}if(listening)return;pressT=Date.now();tapMode=false;startRec(typeof m==='function'?m():m)});
+ const soltou=()=>{if(!pressT)return;const dt=Date.now()-pressT;pressT=0;if(dt<350){tapMode=true;wantStop=false;micUI();if(listening)bar('Gravando · toque em Enviar');return}stopRec()};
+ el.addEventListener('pointerup',soltou);el.addEventListener('pointercancel',soltou);el.addEventListener('contextmenu',e=>e.preventDefault())}
+segurar($('#gfab'),'novo');segurar($('#gmic2'),'corrigir');
 $('#gkb').innerHTML=KBD;$('#gkb').onclick=()=>{abrir();$('#gtext').focus()};
-$('#gmic2').onclick=()=>{if(listening)stopRec();else{tapMode=true;startRec()}};
-$('#gclose').onclick=()=>{if(listening||starting){cancel=true;stopRec()}$('#gsheet').classList.add('hide')};
+$('#gclose').onclick=()=>{if(listening||starting){cancel=true;stopRec()}$('#gsheet').classList.add('hide');PREV=null;renderPrev()};
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(listening||starting){cancel=true;stopRec()}setTimeout(soltarMic,300)}});
-$('#gorg').onclick=()=>organize();
 function keyUI(){$('#gkey').classList.toggle('hide',S.temChave);$('#gmain').classList.toggle('hide',!S.temChave)}
 $('#gkeysave').onclick=async()=>{const k=$('#gkeyin').value.trim();if(!k)return;$('#gkeysave').disabled=true;
 try{await api('salvarChave',k);S.temChave=true;$('#gkeyin').value='';keyUI();toast('Chave salva. Pode falar!')}catch(e){toast('Não consegui salvar a chave')}$('#gkeysave').disabled=false};
 const ctxNow=()=>({hoje:TODAY,ontem:addDays(TODAY,-1),amanha:addDays(TODAY,1),diaSemana:NOW.toLocaleDateString('pt-BR',{weekday:'long'}),cats:cats(),rcats:rcats(),tcats:TCATS,pags:PAGS,hora:hhmm()});
-function mostrar(r){undo=r.criados;bar('');abrir();
-$('#glive').textContent=r.transcricao?'Você disse: "'+r.transcricao+'"':'';
-$('#gstatus').textContent=r.linhas.length?'Registrei:':'Não encontrei gasto, receita, tarefa ou relato do dia nessa fala.';
+
+/* ---- prévia editável ---- */
+const opt=(l,v)=>l.map(x=>`<option ${x===v?'selected':''}>${esc(x)}</option>`).join('');
+const optv=(l,v)=>l.map(([k,n])=>`<option value="${esc(k)}" ${k===v?'selected':''}>${esc(n)}</option>`).join('');
+const vbr=n=>(+n||0).toFixed(2).replace('.',',');
+function totTxt(x){return x.parcelas>1?x.parcelas+'x de '+brl(x.valor)+' = '+brl(x.valor*x.parcelas)+' · uma parcela por mês a partir de '+br(x.data):''}
+function cardFin(x,i,k){const tipo=k==='despesas'?'Gasto':'Receita';const p=k+'.'+i;const parc=k==='despesas';
+return `<div class="pv"><div class="pvh"><b>${tipo}</b><button class="ghost x" data-rm="${p}" aria-label="Tirar da lista">✕</button></div>
+<label>Descrição<input data-k="${p}.descricao" value="${esc(x.descricao)}"></label>
+<div class="pvg"><label><span data-vl="${p}">${parc&&x.parcelas>1?'Valor da parcela (R$)':'Valor (R$)'}</span><input inputmode="decimal" data-k="${p}.valor" data-num value="${vbr(x.valor)}"></label>
+${parc?`<label>Parcelas<div class="stp"><button type="button" data-step="${p}" data-d="-1" aria-label="Menos parcelas">−</button><input type="number" inputmode="numeric" min="1" max="48" data-k="${p}.parcelas" data-int value="${x.parcelas}"><button type="button" data-step="${p}" data-d="1" aria-label="Mais parcelas">+</button></div></label>`:''}</div>
+${parc?`<div class="meta pvt" data-tot="${p}">${esc(totTxt(x))}</div>`:''}
+<div class="pvg"><label>Data${parc&&x.parcelas>1?' da 1ª':''}<input type="date" data-k="${p}.data" value="${esc(x.data)}"></label><label>Situação<select data-k="${p}.status">${optv([['realizado','Realizado'],['previsto','Previsto']],x.status)}</select></label></div>
+<div class="pvg"><label>Categoria<select data-k="${p}.categoria">${opt(k==='despesas'?cats():rcats(),x.categoria)}</select></label><label>Forma<select data-k="${p}.pagamento">${opt(PAGS,x.pagamento)}</select></label></div></div>`}
+function cardTar(x,i){const p='tarefas.'+i;const pode=x.prazo&&x.hora;
+return `<div class="pv"><div class="pvh"><b>Tarefa</b><button class="ghost x" data-rm="${p}" aria-label="Tirar da lista">✕</button></div>
+<label>Título<input data-k="${p}.titulo" value="${esc(x.titulo)}"></label>
+<div class="pvg"><label>Dia<input type="date" data-k="${p}.prazo" value="${esc(x.prazo)}"></label><label>Horário<input type="time" data-k="${p}.hora" value="${esc(x.hora)}"></label></div>
+<div class="pvg"><label>Prioridade<select data-k="${p}.prioridade">${optv([['alta','Alta'],['média','Média'],['baixa','Baixa']],x.prioridade)}</select></label><label>Categoria<select data-k="${p}.categoria">${opt(TCATS,x.categoria)}</select></label></div>
+${pode?`<div class="pva"><span>Registrar no Google Agenda?</span><div class="row"><button type="button" class="${x.agenda?'on':''}" data-ag="${p}" data-v="1">Sim</button><button type="button" class="${x.agenda?'':'on'}" data-ag="${p}" data-v="0">Não</button></div></div>`:'<div class="meta">Coloque dia e horário para poder mandar para a Agenda.</div>'}</div>`}
+function cardDia(x){return `<div class="pv"><div class="pvh"><b>Diário</b><button class="ghost x" data-rm="diario" aria-label="Tirar da lista">✕</button></div>
+<label>Texto<textarea data-k="diario.texto">${esc(x.texto)}</textarea></label>
+<label>Humor<select data-k="diario.humor" data-int>${optv([[0,'Sem humor'],[1,'Ruim'],[2,'Fraco'],[3,'Ok'],[4,'Bom'],[5,'Ótimo']],+x.humor)}</select></label></div>`}
+const vazio=r=>!r||(!r.despesas.length&&!r.receitas.length&&!r.tarefas.length&&!r.diario);
+function renderPrev(){const on=!!PREV;
+$('#gtitle').textContent=on?'Confira antes de salvar':'Fale o que quiser';$('#ghint').classList.toggle('hide',on);
+$('#gacts').classList.toggle('hide',!on);$('#gorg').textContent=on?'Corrigir com o texto':'Organizar';
+$('#gtext').placeholder=on?'Ou escreva a correção aqui (ex.: foi 1.200, não 1.000)':'Ou digite aqui';
+const d=$('#gduv');if(on&&PREV.duvidas&&PREV.duvidas.length){d.innerHTML='<b>Ficou uma dúvida:</b> '+PREV.duvidas.map(esc).join(' ')+'<br><span class="meta">Responda pelo Corrigir (voz ou texto) ou ajuste nos campos.</span>';d.classList.remove('hide')}else d.classList.add('hide');
+if(!on){$('#gprev').innerHTML='';return}
+const h=[...PREV.despesas.map((x,i)=>cardFin(x,i,'despesas')),...PREV.receitas.map((x,i)=>cardFin(x,i,'receitas')),...PREV.tarefas.map(cardTar),...(PREV.diario?[cardDia(PREV.diario)]:[])];
+$('#gprev').innerHTML=h.length?h.join(''):'<div class="empty">Nada para salvar. Fale de novo ou use o Corrigir.</div>';
+$('#gconf').disabled=!h.length}
+function caminho(p){const a=p.split('.');let o=PREV;for(let i=0;i<a.length-1;i++)o=o[a[i]];return[o,a[a.length-1]]}
+function setCampo(el){const[o,k]=caminho(el.dataset.k);let v=el.value;
+if(el.hasAttribute('data-num'))v=num(v);else if(el.hasAttribute('data-int'))v=Math.max(k==='parcelas'?1:0,Math.min(48,parseInt(v,10)||0));o[k]=v}
+function atualizarTot(p){const[o,k]=caminho(p+'.x');const t=document.querySelector(`[data-tot="${p}"]`);if(t)t.textContent=totTxt(o);
+const l=document.querySelector(`[data-vl="${p}"]`);if(l)l.textContent=o.parcelas>1?'Valor da parcela (R$)':'Valor (R$)'}
+$('#gprev').addEventListener('input',e=>{const el=e.target;if(!el.dataset.k||!PREV)return;setCampo(el);const p=el.dataset.k.split('.').slice(0,2).join('.');if(/^despesas\./.test(p))atualizarTot(p)});
+$('#gprev').addEventListener('change',e=>{const el=e.target;if(!el.dataset.k||!PREV)return;setCampo(el);
+ if(/\.(prazo|hora)$/.test(el.dataset.k)){const[o]=caminho(el.dataset.k);o.agenda=!!(o.prazo&&o.hora);renderPrev()}
+ else if(/\.(parcelas|data)$/.test(el.dataset.k)){renderPrev()}});
+$('#gprev').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!PREV)return;
+ if(b.dataset.step){const[o]=caminho(b.dataset.step+'.x');o.parcelas=Math.max(1,Math.min(48,(+o.parcelas||1)+(+b.dataset.d)));const inp=document.querySelector(`[data-k="${b.dataset.step}.parcelas"]`);if(inp)inp.value=o.parcelas;atualizarTot(b.dataset.step)}
+ if(b.dataset.ag){const[o]=caminho(b.dataset.ag+'.x');o.agenda=b.dataset.v==='1';renderPrev()}
+ if(b.dataset.rm){if(b.dataset.rm==='diario')PREV.diario=null;else{const[k,i]=b.dataset.rm.split('.');PREV[k].splice(+i,1)}renderPrev()}});
+
+/* ---- fluxo ---- */
+function mostrarPrev(r,falado){PREV=r;bar('');abrir();$('#gres').innerHTML='';$('#gundo').classList.add('hide');
+$('#glive').textContent=r.transcricao?(falado?'Você disse: "':'Entendi: "')+r.transcricao+'"':'';
+$('#gstatus').textContent=vazio(r)?'Não encontrei gasto, receita, tarefa ou relato do dia. Tente de novo.':'';renderPrev()}
+function mostrar(r){undo=r.criados;bar('');abrir();PREV=null;renderPrev();$('#glive').textContent='';
+$('#gstatus').textContent=r.linhas.length?'Salvei:':'Nada foi salvo.';
 $('#gres').innerHTML=r.linhas.map(l=>`<li>${esc(l)}</li>`).join('');$('#gundo').classList.toggle('hide',!r.linhas.length);
-if(r.linhas.length)toast(r.linhas.length===1?'1 item registrado':r.linhas.length+' itens registrados');
+if(r.linhas.length)toast(r.linhas.length===1?'1 item salvo':r.linhas.length+' itens salvos');
 if(r.dados)aplicar(r.dados);else load()}
-function falhou(e,temTexto){const m=String(e&&e.message||e);bar('');abrir();
-$('#gstatus').textContent=/SEM_CHAVE/.test(m)?'Falta salvar a chave do Gemini.':/CHAVE_INVALIDA/.test(m)?'A chave do Gemini não funcionou. Confira se copiou inteira.':/LIMITE/.test(m)?'O limite grátis do Gemini acabou por agora. Tente mais tarde.':temTexto?'Não consegui organizar. Seu texto continua na caixa, toque em "Organizar e registrar" para tentar de novo.':'Não consegui organizar o áudio. Segure Falar e tente outra vez.';
+function falhou(e,texto){const m=String(e&&e.message||e);bar('');abrir();
+$('#gstatus').textContent=/SEM_CHAVE/.test(m)?'Falta salvar a chave do Gemini.':/CHAVE_INVALIDA/.test(m)?'A chave do Gemini não funcionou. Confira se copiou inteira.':/LIMITE/.test(m)?'O limite grátis do Gemini acabou por agora. Tente mais tarde.':texto?'Não consegui entender agora. Seu texto continua na caixa, tente de novo.':'Não consegui entender o áudio. Segure o botão e tente outra vez.';
 if(/SEM_CHAVE|CHAVE_INVALIDA/.test(m)){S.temChave=false;keyUI()}}
-function inicio(msg){busy=true;$('#gres').innerHTML='';$('#gundo').classList.add('hide');$('#gorg').disabled=true;$('#gstatus').textContent=msg}
-function fim(){busy=false;$('#gorg').disabled=false}
-async function organize(){const text=$('#gtext').value.trim();if(!text||busy)return;inicio('Organizando...');bar('Organizando...',true);
-try{const r=await api('organizar',text,ctxNow());$('#gtext').value='';mostrar(r)}catch(e){falhou(e,true)}finally{fim()}}
-async function organizeAudio(blob,type){if(busy)return;inicio('Organizando...');bar('Ouvindo e organizando...',true);
+function inicio(msg){busy=true;$('#gorg').disabled=true;$('#gconf').disabled=true;$('#gstatus').textContent=msg;bar(msg,true)}
+function fim(){busy=false;$('#gorg').disabled=false;$('#gconf').disabled=false}
+async function organize(){const text=$('#gtext').value.trim();if(!text||busy)return;inicio(PREV?'Aplicando a correção...':'Organizando...');
+try{const r=await api('interpretar',text,ctxNow(),PREV);$('#gtext').value='';mostrarPrev(r,false)}catch(e){falhou(e,true)}finally{fim()}}
+async function enviarAudio(blob,type){if(busy)return;const corr=modo==='corrigir'&&PREV;inicio(corr?'Ouvindo a correção...':'Ouvindo e organizando...');
 try{const b64=await new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(',')[1]||'');fr.onerror=no;fr.readAsDataURL(blob)});
-const r=await api('organizarAudio',b64,type,ctxNow());mostrar(r)}catch(e){falhou(e,false)}finally{fim()}}
+const r=await api('interpretarAudio',b64,type,ctxNow(),corr?PREV:null);mostrarPrev(r,true)}catch(e){falhou(e,false)}finally{fim()}}
+$('#gorg').onclick=()=>organize();
+$('#gconf').onclick=async()=>{if(!PREV||busy||vazio(PREV))return;inicio('Salvando...');
+try{const r=await api('salvarItens',PREV,ctxNow());mostrar(r)}catch(e){falhou(e,true)}finally{fim()}};
 $('#gundo').onclick=async()=>{if(!undo)return;const u=undo;undo=null;$('#gundo').disabled=true;
 await run('desfazer',u);$('#gres').innerHTML='';$('#gstatus').textContent='Desfeito. Nada desse registro ficou salvo.';$('#gundo').classList.add('hide');$('#gundo').disabled=false};
-if(!CAN_REC)$('#gmic2').classList.add('hide');else $('#gmic2').classList.remove('hide');
-$('#gfab').classList.remove('hide');$('#gkb').classList.remove('hide');micUI();
+if(!CAN_REC)$('#gmic2').classList.add('hide');
+$('#gfab').classList.remove('hide');$('#gkb').classList.remove('hide');micUI();renderPrev();
 
 /* ---------- atualização automática ---------- */
-const BUILD='2026-12-02-5';
+const BUILD='2026-12-02-6';
 async function checarVersao(){if(/teste\.html$/.test(location.pathname))return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=await r.json();
 if(v&&v.build&&v.build!==BUILD&&!listening&&!busy){let tent={};try{tent=JSON.parse(sessionStorage.getItem('painel_upd')||'{}')}catch(e){}if(tent[v.build])return;tent[v.build]=1;try{sessionStorage.setItem('painel_upd',JSON.stringify(tent))}catch(e){}toast('Atualizando o painel...');setTimeout(()=>location.replace(location.pathname+'?v='+encodeURIComponent(v.build)),400)}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checarVersao()});
