@@ -87,7 +87,7 @@ ul.list li:first-child{border-top:0}
 .moods button{flex:1;min-width:58px;font-size:14px}
 .empty{color:var(--mut);font-size:14px;padding:8px 0}
 .mnav{display:flex;align-items:center;gap:6px}
-.mnav strong{min-width:130px;text-align:center;font-weight:500}
+.mnav strong{min-width:120px;text-align:center;font-weight:500}
 details summary{cursor:pointer;color:var(--mut);min-height:44px;display:flex;align-items:center}
 .lim{display:grid;grid-template-columns:minmax(0,1fr) 140px;gap:8px;align-items:center;margin-bottom:8px}
 .per{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}
@@ -97,6 +97,35 @@ details summary{cursor:pointer;color:var(--mut);min-height:44px;display:flex;ali
 .entry{padding:10px 0;border-top:1px solid var(--line)}
 .entry:first-child{border-top:0}
 .entry .meta{margin-bottom:2px}
+.lk{background:none;border:0;color:var(--rose);min-height:36px;padding:0 4px;font-size:14px;font-weight:500}
+.lk:hover{background:none;text-decoration:underline}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:36px;padding:0 12px;font-size:14px}
+.dnav{display:flex;align-items:center;gap:6px;margin:12px 0 14px;flex-wrap:wrap}
+.dnav strong{flex:1;text-align:center;font-weight:500;min-width:120px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.cal .wd{font-size:12px;color:var(--mut);text-align:center;padding:2px 0}
+.cal button{min-height:44px;padding:4px 2px;border-radius:10px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:14px;background:#140b18}
+.cal button.out{opacity:.35}
+.cal button.td{border-color:var(--rose)}
+.cal button.sel{background:var(--rose);color:#2a0f18;border-color:var(--rose);font-weight:600}
+.cal .dots{display:flex;gap:3px;height:6px}
+.cal .dots i{width:6px;height:6px;border-radius:50%;background:var(--rose)}
+.cal .dots i.c{background:var(--warn)}.cal .dots i.n{background:var(--dusk)}
+.cal button.sel .dots i{background:#2a0f18}
+.cal.big button{min-height:86px;align-items:stretch;justify-content:flex-start;text-align:left;padding:6px}
+.cal.big .ev{font-size:11px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:4px;padding:1px 4px;background:rgba(255,255,255,.06);font-weight:400}
+.cal.big .ev.c{color:var(--warn)}
+.cal.big .n{font-weight:600}
+@media(max-width:600px){.cal.big button{min-height:52px;align-items:center}.cal.big .ev{display:none}.cal.big .dots{display:flex}}
+@media(min-width:601px){.cal.big .dots{display:none}}
+.dayh{display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding-top:10px;border-top:1px solid var(--line)}
+.dayh:first-child{border-top:0;margin-top:0;padding-top:0}
+.dayh button{font-weight:500;color:var(--ink);padding:0}
+.dayh.td button{color:var(--rose)}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin-top:10px}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;background:var(--rose)}
+.legend i.c{background:var(--warn)}.legend i.n{background:var(--dusk)}
 .live-text{color:var(--mut);font-style:italic;min-height:24px;margin:8px 0}
 table{width:100%;border-collapse:collapse;font-size:15px}
 th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
@@ -146,36 +175,69 @@ tr.tot td{font-weight:600;border-bottom:0}
   <div class="row"><input id="connin" placeholder="Cole aqui o link do e-mail" aria-label="Link de acesso" autocomplete="off"><button class="pri" id="connbtn">Conectar</button></div>
 </div>
 <nav>
-  <button data-tab="hoje">Hoje</button>
-  <button data-tab="financas">Finanças</button>
+  <button data-tab="hoje">Visão geral</button>
+  <button data-tab="agenda">Agenda</button>
   <button data-tab="tarefas">Tarefas</button>
+  <button data-tab="financas">Finanças</button>
   <button data-tab="rotina">Rotina</button>
 </nav>
 
-<!-- ============ HOJE ============ -->
+<!-- ============ VISÃO GERAL ============ -->
 <section id="v-hoje" class="grid g2">
   <div class="card">
-    <div class="row between"><h2 style="margin:0">Seu dia</h2><span class="meta" id="h-prog"></span></div>
-    <div id="h-day" style="margin-top:14px"></div>
+    <div class="row between"><h2 style="margin:0">Tarefas</h2><div class="seg" id="h-seg"></div></div>
+    <div class="dnav"><button class="x" data-dnav="-1" aria-label="Anterior">‹</button><strong id="h-dlabel"></strong><button class="x" data-dnav="1" aria-label="Próximo">›</button><button class="x hide" id="h-back">Hoje</button></div>
+    <div class="meta" id="h-prog" style="margin-bottom:10px"></div>
+    <div id="h-day"></div>
     <form id="f-qtask" class="row" style="margin-top:16px;flex-wrap:wrap">
-      <input id="qt" placeholder="Nova tarefa para hoje" aria-label="Nova tarefa para hoje" style="flex:1 1 200px">
+      <input id="qt" placeholder="Nova tarefa" aria-label="Nova tarefa" style="flex:1 1 200px">
       <select id="qtp" aria-label="Período" style="width:auto;flex:none"><option value="">Sem período</option><option value="manha">Manhã</option><option value="tarde">Tarde</option><option value="noite">Noite</option></select>
       <button class="pri">Adicionar</button>
     </form>
+    <div class="row between" style="margin-top:10px"><button class="lk" data-go="rotina">Editar rotina</button><button class="lk" data-go="tarefas">Ver todas as tarefas →</button></div>
   </div>
   <div class="grid">
     <div class="card">
-      <h2>Diário de hoje</h2>
-      <div class="moods" id="moods"></div>
-      <form id="f-dtype" class="row"><input id="dtype" placeholder="Ou escreva aqui" aria-label="Escrever no diário"><button>Salvar</button></form>
-      <div id="dentries" style="margin-top:12px"></div>
+      <div class="row between"><h2 style="margin:0">Agenda</h2><div class="mnav"><button class="x" data-cnav="-1" aria-label="Mês anterior">‹</button><strong id="h-cmes" style="min-width:110px"></strong><button class="x" data-cnav="1" aria-label="Próximo mês">›</button></div></div>
+      <div class="cal" id="h-cal" style="margin-top:12px"></div>
+      <div class="legend"><span><i></i>tarefas</span><span><i class="c"></i>contas</span><span><i class="n"></i>diário</span></div>
+      <h3 style="margin-top:16px" id="h-agt"></h3>
+      <ul class="list" id="h-ag"></ul>
+      <div class="row between" style="margin-top:6px"><span></span><button class="lk" data-go="agenda">Abrir agenda e diário →</button></div>
     </div>
     <div class="card">
-      <div class="meta">Gasto em <span id="h-mes"></span></div>
+      <div class="row between"><div class="meta">Gasto em <span id="h-mes"></span></div><button class="lk" data-go="financas">Ver finanças →</button></div>
       <div class="big" id="h-total">R$ 0,00</div>
       <div class="delta" id="h-cmp"></div>
       <div class="stat" id="h-stat"></div>
       <div class="bars" id="h-alerts" style="margin-top:16px"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ AGENDA ============ -->
+<section id="v-agenda" class="grid g2">
+  <div class="card">
+    <div class="row between"><h2 style="margin:0">Agenda</h2><div class="mnav"><button class="x" data-cnav="-1" aria-label="Mês anterior">‹</button><strong id="a-cmes"></strong><button class="x" data-cnav="1" aria-label="Próximo mês">›</button></div></div>
+    <div class="cal big" id="a-cal" style="margin-top:12px"></div>
+    <div class="legend"><span><i></i>tarefas e compromissos</span><span><i class="c"></i>contas previstas</span><span><i class="n"></i>diário</span></div>
+  </div>
+  <div class="grid">
+    <div class="card">
+      <div class="dnav" style="margin-top:0"><button class="x" data-anav="-1" aria-label="Dia anterior">‹</button><strong id="a-dlabel"></strong><button class="x" data-anav="1" aria-label="Próximo dia">›</button><button class="x hide" id="a-back">Hoje</button></div>
+      <ul class="list" id="a-day"></ul>
+      <form id="f-comp" class="row" style="margin-top:14px;flex-wrap:wrap">
+        <input id="ac-t" placeholder="Novo compromisso" aria-label="Novo compromisso" style="flex:1 1 180px">
+        <input type="time" id="ac-h" aria-label="Horário" style="width:auto;flex:none">
+        <button class="pri">Adicionar</button>
+      </form>
+      <div class="meta" style="margin-top:6px">Com horário, vai também para o Google Agenda.</div>
+    </div>
+    <div class="card">
+      <h2 id="a-dtit">Diário</h2>
+      <div class="moods" id="moods"></div>
+      <form id="f-dtype" class="row"><input id="dtype" placeholder="Ou escreva aqui" aria-label="Escrever no diário"><button>Salvar</button></form>
+      <div id="dentries" style="margin-top:12px"></div>
     </div>
   </div>
 </section>
@@ -258,7 +320,7 @@ tr.tot td{font-weight:600;border-bottom:0}
 <section id="v-rotina" class="grid">
   <div class="card">
     <h2>Montar rotina</h2>
-    <div class="meta" style="margin-bottom:12px">Os blocos aparecem todo dia na aba Hoje, separados por manhã, tarde e noite.</div>
+    <div class="meta" style="margin-bottom:12px">Os blocos aparecem todo dia na Visão geral e na Agenda, separados por manhã, tarde e noite.</div>
     <form id="f-rot" class="form">
       <div><label for="r-per">Período</label><select id="r-per"><option value="manha">Manhã</option><option value="tarde">Tarde</option><option value="noite">Noite</option></select></div>
       <div><label for="r-hora">Horário</label><input type="time" id="r-hora"></div>
@@ -318,7 +380,7 @@ const MOODS=['Ruim','Fraco','Ok','Bom','Ótimo'];
 const PERS=[['manha','Manhã','até 12h'],['tarde','Tarde','12h às 18h'],['noite','Noite','depois das 18h']];
 const PERN={manha:'Manhã',tarde:'Tarde',noite:'Noite'};
 const NOWPER=NOW.getHours()<12?'manha':NOW.getHours()<18?'tarde':'noite';
-const S={desp:[],rec:[],tar:[],diario:[],rot:[],rotDia:[],cfg:{},temChave:true,mes:TODAY.slice(0,7),filtro:'hoje',limDraft:null};
+const S={desp:[],rec:[],tar:[],diario:[],rot:[],rotDia:[],cfg:{},temChave:true,mes:TODAY.slice(0,7),filtro:'hoje',limDraft:null,dia:TODAY,vis:'dia',cmes:TODAY.slice(0,7)};
 
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),2600)};
 const note=t=>{const e=$('#note');e.textContent=t;e.style.display=t?'block':'none'};
@@ -354,7 +416,7 @@ async function run(fn,...a){try{const r=await api(fn,...a);await load();return r
 const saveCfg=(k,v)=>run('salvarConfig',k,v);
 
 /* ---------- abas ---------- */
-const TABS=['hoje','financas','tarefas','rotina'];let tab='hoje';
+const TABS=['hoje','agenda','tarefas','financas','rotina'];let tab='hoje';
 function showTab(t){tab=TABS.includes(t)?t:'hoje';for(const x of TABS)$('#v-'+x).classList.toggle('hide',x!==tab);
 document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));scrollTo(0,0)}
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));showTab('hoje');
@@ -432,9 +494,45 @@ const DIASN={todos:'Todo dia',uteis:'Seg a sex',fds:'Fim de semana'};
 function renderRot(){$('#r-cols').innerHTML=PERS.map(([k,n,h])=>{const bl=sortB(S.rot.filter(b=>b.periodo===k));
 return `<div class="card"><h2>${n} <span class="meta">${h}</span></h2><ul class="list">${bl.length?bl.map(b=>`<li><span class="hora">${esc(b.hora||'')}</span><div class="grow"><div>${esc(b.atividade)}</div><div class="meta">${DIASN[b.dias]||'Todo dia'}</div></div><button class="ghost x" data-del="Rotina:${esc(b.id)}" aria-label="Excluir">✕</button></li>`).join(''):'<li class="empty">Nenhum bloco ainda.</li>'}</ul></div>`}).join('')}
 
-/* ---------- render: hoje ---------- */
-const diaHoje=()=>S.diario.filter(d=>d.data===TODAY);
-const humorHoje=()=>{const h=diaHoje().filter(d=>+d.humor>0);return h.length?+h[h.length-1].humor:0};
+/* ---------- render: visão geral e agenda ---------- */
+const DSEM=['dom','seg','ter','qua','qui','sex','sáb'];
+const wdOf=d=>new Date(d+'T12:00').getDay();
+const blocosDe=d=>{const w=wdOf(d);return S.rot.filter(b=>b.dias==='uteis'?w>=1&&w<=5:b.dias==='fds'?w===0||w===6:true)};
+const tarDe=d=>S.tar.filter(t=>d===TODAY?(t.prazo===d||(t.prazo&&t.prazo<d&&t.status!=='feito')||(t.status==='feito'&&t.concluidoEm===d&&t.prazo&&t.prazo<d)):t.prazo===d);
+const contasDe=d=>lancs().filter(x=>!real(x)&&x.data===d);
+const notasDe=d=>S.diario.filter(x=>x.data===d&&String(x.texto).trim());
+const nomeDia=d=>d===TODAY?'Hoje':d===addDays(TODAY,1)?'Amanhã':d===addDays(TODAY,-1)?'Ontem':DSEM[wdOf(d)]+', '+br(d).slice(0,5);
+const nomeDiaL=d=>(d===TODAY||d===addDays(TODAY,1)||d===addDays(TODAY,-1)?nomeDia(d)+' · ':'')+new Date(d+'T12:00').toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
+const iniSem=d=>addDays(d,-wdOf(d));
+const VIS=[['dia','Dia'],['semana','Semana'],['mes','Mês']];
+function setDia(d){S.dia=d;S.cmes=d.slice(0,7)}
+function blocoLi(b,d){const done=d===TODAY&&S.rotDia.includes(b.id);
+return `<li class="${done?'done':''}">${d===TODAY?`<input type="checkbox" class="chk" data-rot="${esc(b.id)}" ${done?'checked':''} aria-label="Feito">`:''}<span class="hora">${esc(b.hora||'')}</span><div class="grow tt">${esc(b.atividade)}</div><span class="pill">rotina</span></li>`}
+const contaLi=x=>`<li><span class="hora"></span><div class="grow"><div>${esc(x.descricao)}</div><div class="meta">${x.aba==='Receitas'?'A receber':'A pagar'} · ${esc(x.categoria)}</div></div><div class="val ${x.aba==='Receitas'?'in':''}">${brl(x.valor)}</div><button class="x" data-conf="${esc(key(x))}">Confirmar</button></li>`;
+function diaView(d){const tasks=tarDe(d),blocos=blocosDe(d),now=d===TODAY;
+const groups=[...PERS,['livre','Sem horário definido','']].map(([k,n,h])=>{
+ const bl=k==='livre'?[]:sortB(blocos.filter(b=>b.periodo===k));const ts=sortT(tasks.filter(t=>(perT(t)||'livre')===k));
+ if(!bl.length&&!ts.length)return '';
+ return `<div class="per ${now&&k===NOWPER?'now':''}"><h3>${n}${h?`<small>${h}</small>`:''}${now&&k===NOWPER?'<small>· agora</small>':''}</h3><ul class="list">${bl.map(b=>blocoLi(b,d)).join('')}${ts.map(t=>taskRow(t,true)).join('')}</ul></div>`}).join('');
+const ct=contasDe(d);
+const tot=(now?blocos.length:0)+tasks.length,ok=(now?blocos.filter(b=>S.rotDia.includes(b.id)).length:0)+tasks.filter(t=>t.status==='feito').length;
+return {html:(groups||'<div class="empty">Nada planejado para este dia. Adicione uma tarefa abaixo ou fale no botão do microfone.</div>')+(ct.length?`<div class="per"><h3>Contas do dia</h3><ul class="list">${ct.map(contaLi).join('')}</ul></div>`:''),prog:tot?ok+' de '+tot+' feitos':''}}
+function listaDias(dias,vazio){let n=0;const h=dias.map(d=>{const ts=sortT(tarDe(d).filter(t=>d===TODAY||t.prazo===d)),ct=contasDe(d);
+ if(!ts.length&&!ct.length&&!vazio)return '';n+=ts.length;
+ return `<div class="dayh ${d===TODAY?'td':''}"><button class="ghost" data-dia="${d}">${nomeDia(d)}${d===TODAY||d===addDays(TODAY,1)?' · '+br(d).slice(0,5):''}</button><span class="meta">${ts.length?ts.filter(t=>t.status==='feito').length+'/'+ts.length:''}</span></div>
+ <ul class="list">${ts.map(t=>taskRow(t,true)).join('')}${ct.map(contaLi).join('')}${!ts.length&&!ct.length?'<li class="empty">Livre</li>':''}</ul>`}).join('');
+ return {html:h||'<div class="empty">Nenhuma tarefa com data neste mês.</div>',n}}
+function calHtml(m,big){const first=m+'-01';const st=iniSem(first);let h=DSEM.map(x=>`<div class="wd">${x[0].toUpperCase()}</div>`).join('');
+for(let i=0;i<42;i++){const d=addDays(st,i);if(i>=35&&d.slice(0,7)!==m)break;
+ const ts=S.tar.filter(t=>t.prazo===d),ct=contasDe(d),nt=notasDe(d);
+ const dots=`<span class="dots">${ts.length?'<i></i>':''}${ct.length?'<i class="c"></i>':''}${nt.length?'<i class="n"></i>':''}</span>`;
+ const evs=big?sortT(ts).slice(0,3).map(t=>`<span class="ev">${t.hora?esc(t.hora)+' ':''}${esc(t.titulo)}</span>`).join('')+ct.slice(0,big?1:0).map(x=>`<span class="ev c">${esc(x.descricao)}</span>`).join('')+(ts.length>3?`<span class="ev">+${ts.length-3}</span>`:''):'';
+ h+=`<button data-dia="${d}" class="${d.slice(0,7)!==m?'out':''} ${d===TODAY?'td':''} ${d===S.dia?'sel':''}" aria-label="${br(d)}"><span class="n">${+d.slice(8)}</span>${dots}${evs}</button>`}
+return h}
+function agendaItens(d){const it=[];
+for(const t of tarDe(d).filter(t=>t.prazo===d||d===TODAY))it.push({h:t.hora||'',k:t.hora||'~'+(perT(t)||'z'),html:taskRow(t,true)});
+for(const b of blocosDe(d))it.push({h:b.hora||'',k:b.hora||'~'+b.periodo,html:blocoLi(b,d)});
+return it.sort((a,b)=>a.k<b.k?-1:a.k>b.k?1:0)}
 function renderHoje(){const m=TODAY.slice(0,7);$('#h-mes').textContent=mesNome(m);$('#h-total').textContent=brl(sum(gastoMes(m)));
 const c=cmp(m);const e=$('#h-cmp');e.textContent=c.t;e.className='delta '+c.c;
 const hoje=sum(S.desp.filter(d=>d.data===TODAY&&real(d)));const dia=+TODAY.slice(8);
@@ -442,21 +540,31 @@ const rR=sum(inMes(S.rec,m).filter(real));
 $('#h-stat').innerHTML=`<div><b>${brl(hoje)}</b>gasto hoje</div><div><b>${brl(sum(gastoMes(m))/dia)}</b>média por dia</div><div><b>${brl(rR-sum(gastoMes(m)))}</b>saldo do mês</div>`;
 const bc=byCat(m),L=lims();const al=Object.keys(L).filter(k=>+L[k]&&(bc[k]||0)/L[k]>=.8);
 $('#h-alerts').innerHTML=al.map(k=>barRow(k,bc[k]||0,+L[k],Math.max(bc[k]||0,+L[k]))).join('');
-const tasks=S.tar.filter(t=>t.prazo&&t.prazo<=TODAY&&(t.status!=='feito'||t.concluidoEm===TODAY));
-const blocos=hojeBlocos();const done=new Set(S.rotDia);
-const groups=[...PERS,['livre','Sem horário definido','']].map(([k,n,h])=>{
- const bl=k==='livre'?[]:sortB(blocos.filter(b=>b.periodo===k));const ts=sortT(tasks.filter(t=>(perT(t)||'livre')===k));
- if(!bl.length&&!ts.length)return '';
- return `<div class="per ${k===NOWPER?'now':''}"><h3>${n}${h?`<small>${h}</small>`:''}${k===NOWPER?'<small>· agora</small>':''}</h3><ul class="list">
- ${bl.map(b=>`<li class="${done.has(b.id)?'done':''}"><input type="checkbox" class="chk" data-rot="${esc(b.id)}" ${done.has(b.id)?'checked':''} aria-label="Feito"><span class="hora">${esc(b.hora||'')}</span><div class="grow tt">${esc(b.atividade)}</div><span class="pill">rotina</span></li>`).join('')}
- ${ts.map(t=>taskRow(t,true)).join('')}</ul></div>`}).join('');
-$('#h-day').innerHTML=groups||'<div class="empty">Nada planejado para hoje. Monte sua rotina na aba Rotina ou adicione uma tarefa abaixo.</div>';
-const tot=blocos.length+tasks.length,ok=blocos.filter(b=>done.has(b.id)).length+tasks.filter(t=>t.status==='feito').length;
-$('#h-prog').textContent=tot?ok+' de '+tot+' feitos':'';
-const hm=humorHoje();
+/* tarefas por dia/semana/mês */
+$('#h-seg').innerHTML=VIS.map(([k,n])=>`<button data-vis="${k}" class="${S.vis===k?'on':''}">${n}</button>`).join('');
+let lbl,r;
+if(S.vis==='dia'){lbl=nomeDiaL(S.dia);r=diaView(S.dia)}
+else if(S.vis==='semana'){const a=iniSem(S.dia);const ds=[...Array(7)].map((_,i)=>addDays(a,i));lbl=(ds.includes(TODAY)?'Esta semana · ':'')+br(ds[0]).slice(0,5)+' a '+br(ds[6]).slice(0,5);r=listaDias(ds,true);r.prog=''}
+else{const mm=S.dia.slice(0,7);const ds=[];for(let d=mm+'-01';d.slice(0,7)===mm;d=addDays(d,1))ds.push(d);lbl=mesNome(mm);r=listaDias(ds,false);r.prog=r.n?r.n+' tarefas no mês':''}
+$('#h-dlabel').textContent=lbl;$('#h-day').innerHTML=r.html;$('#h-prog').textContent=r.prog;
+const isNow=S.vis==='dia'?S.dia===TODAY:S.vis==='semana'?iniSem(S.dia)===iniSem(TODAY):S.dia.slice(0,7)===TODAY.slice(0,7);
+$('#h-back').classList.toggle('hide',isNow);
+$('#qt').placeholder='Nova tarefa para '+(S.vis==='dia'?nomeDia(S.dia).toLowerCase():'hoje');
+/* agenda resumida */
+$('#h-cmes').textContent=mesNome(S.cmes);$('#h-cal').innerHTML=calHtml(S.cmes,false);
+$('#h-agt').textContent=nomeDiaL(S.dia);
+const it=agendaItens(S.dia),ct=contasDe(S.dia),nt=notasDe(S.dia);
+$('#h-ag').innerHTML=(it.slice(0,6).map(x=>x.html).join('')+(it.length>6?`<li class="meta">+${it.length-6} itens</li>`:'')+ct.map(contaLi).join('')+(nt.length?`<li><span class="hora">${esc(nt[nt.length-1].hora)}</span><div class="grow"><div class="meta">Diário</div><div>${esc(String(nt[nt.length-1].texto).slice(0,140))}</div></div></li>`:''))||'<li class="empty">Dia livre.</li>';
+renderAgenda()}
+function renderAgenda(){const d=S.dia;$('#a-cmes').textContent=mesNome(S.cmes);$('#a-cal').innerHTML=calHtml(S.cmes,true);
+$('#a-dlabel').textContent=nomeDiaL(d);$('#a-back').classList.toggle('hide',d===TODAY);
+const it=agendaItens(d),ct=contasDe(d);
+$('#a-day').innerHTML=(it.map(x=>x.html).join('')+ct.map(contaLi).join(''))||'<li class="empty">Nenhum compromisso neste dia.</li>';
+$('#a-dtit').textContent='Diário · '+nomeDia(d);
+const en=S.diario.filter(x=>x.data===d);const hm=(()=>{const h=en.filter(x=>+x.humor>0);return h.length?+h[h.length-1].humor:0})();
 $('#moods').innerHTML=MOODS.map((n,i)=>`<button data-mood="${i+1}" class="${hm===i+1?'on':''}">${n}</button>`).join('');
-const en=diaHoje().filter(x=>String(x.texto).trim()).reverse();
-$('#dentries').innerHTML=en.length?en.map(x=>`<div class="entry"><div class="meta">${esc(x.hora)}</div><div>${esc(x.texto)}</div></div>`).join(''):'<div class="empty">Toque em Falar (botão no canto) e conte como está sendo o dia. Eu registro aqui.</div>'}
+const tx=en.filter(x=>String(x.texto).trim()).reverse();
+$('#dentries').innerHTML=tx.length?tx.map(x=>`<div class="entry"><div class="meta">${esc(x.hora)}</div><div>${esc(x.texto)}</div></div>`).join(''):`<div class="empty">${d===TODAY?'Segure o microfone e conte como está sendo o dia. Eu registro aqui.':'Nada registrado neste dia.'}</div>`}
 
 function render(){renderHoje();renderFin();renderTar();renderRot()}
 
@@ -466,8 +574,15 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('button')
 if(b.dataset.del){const[aba,id]=b.dataset.del.split(':');arm(b,()=>{b.disabled=true;run('remover',aba,id).then(()=>toast('Excluído'))})}
 if(b.dataset.conf){const[aba,id]=b.dataset.conf.split(':');b.disabled=true;run('atualizar',aba,id,{status:'realizado'}).then(()=>toast('Confirmado'))}
 if(b.dataset.f){S.filtro=b.dataset.f;renderTar()}
-if(b.dataset.mood){const h=+b.dataset.mood;const en=diaHoje();document.querySelectorAll('[data-mood]').forEach(x=>x.classList.toggle('on',x===b));
- if(en.length)run('atualizar','Diario',en[en.length-1].id,{humor:h});else run('adicionar','Diario',{data:TODAY,hora:hhmm(),texto:'',humor:h})}});
+if(b.dataset.mood){const h=+b.dataset.mood;const en=S.diario.filter(x=>x.data===S.dia);document.querySelectorAll('[data-mood]').forEach(x=>x.classList.toggle('on',x===b));
+ if(en.length)run('atualizar','Diario',en[en.length-1].id,{humor:h});else run('adicionar','Diario',{data:S.dia,hora:S.dia===TODAY?hhmm():'',texto:'',humor:h})}
+if(b.dataset.go)showTab(b.dataset.go);
+if(b.dataset.vis){S.vis=b.dataset.vis;renderHoje()}
+if(b.dataset.dnav){const n=+b.dataset.dnav;setDia(S.vis==='dia'?addDays(S.dia,n):S.vis==='semana'?addDays(S.dia,7*n):shiftMes(S.dia.slice(0,7),n)+(shiftMes(S.dia.slice(0,7),n)===TODAY.slice(0,7)?TODAY.slice(7):'-01'));renderHoje()}
+if(b.dataset.anav){setDia(addDays(S.dia,+b.dataset.anav));renderHoje()}
+if(b.dataset.cnav){S.cmes=shiftMes(S.cmes,+b.dataset.cnav);renderHoje()}
+if(b.dataset.dia){setDia(b.dataset.dia);S.vis='dia';renderHoje()}
+if(b.id==='h-back'||b.id==='a-back'){setDia(TODAY);renderHoje()}});
 document.addEventListener('change',ev=>{const t=ev.target;
 if(t.dataset.tog){const d=t.checked;const x=S.tar.find(k=>k.id===t.dataset.tog);if(x){x.status=d?'feito':'a fazer';x.concluidoEm=d?TODAY:''}render();
  run('atualizar','Tarefas',t.dataset.tog,{status:d?'feito':'a fazer',concluidoEm:d?TODAY:''});if(d)toast('Feito!')}
@@ -507,11 +622,13 @@ $('#limdet').ontoggle=()=>{if($('#limdet').open){S.limDraft=null;renderLims()}};
 $('#f-tar').onsubmit=async ev=>{ev.preventDefault();const t=$('#t-tit').value.trim();if(!t)return;
 if(await run('adicionar','Tarefas',{titulo:t,prazo:$('#t-prazo').value||(($('#t-hora').value)?TODAY:''),hora:$('#t-hora').value||'',duracao:0,periodo:$('#t-per').value,prioridade:$('#t-pri').value,categoria:$('#t-cat').value,status:'a fazer',criado:Date.now(),concluidoEm:''})){$('#t-tit').value='';$('#t-prazo').value='';$('#t-hora').value='';toast('Tarefa criada')}};
 $('#f-qtask').onsubmit=async ev=>{ev.preventDefault();const t=$('#qt').value.trim();if(!t)return;$('#qt').value='';
-await run('adicionar','Tarefas',{titulo:t,prazo:TODAY,periodo:$('#qtp').value,prioridade:'média',categoria:'Pessoal',status:'a fazer',criado:Date.now(),concluidoEm:''})};
+await run('adicionar','Tarefas',{titulo:t,prazo:S.vis==='dia'?S.dia:TODAY,periodo:$('#qtp').value,prioridade:'média',categoria:'Pessoal',status:'a fazer',criado:Date.now(),concluidoEm:''})};
 $('#f-rot').onsubmit=async ev=>{ev.preventDefault();const a=$('#r-atv').value.trim();if(!a)return;
 if(await run('adicionar','Rotina',{periodo:$('#r-per').value,hora:$('#r-hora').value||'',atividade:a,dias:$('#r-dias').value})){$('#r-atv').value='';$('#r-hora').value='';toast('Bloco adicionado')}};
 $('#f-dtype').onsubmit=async ev=>{ev.preventDefault();const t=$('#dtype').value.trim();if(!t)return;$('#dtype').value='';
-if(await run('adicionar','Diario',{data:TODAY,hora:hhmm(),texto:t,humor:0}))toast('Registrado no diário')};
+if(await run('adicionar','Diario',{data:S.dia,hora:S.dia===TODAY?hhmm():'',texto:t,humor:0}))toast('Registrado no diário')};
+$('#f-comp').onsubmit=async ev=>{ev.preventDefault();const t=$('#ac-t').value.trim();if(!t)return;const h=$('#ac-h').value||'';
+if(await run('adicionar','Tarefas',{titulo:t,prazo:S.dia,hora:h,duracao:0,periodo:'',prioridade:'média',categoria:'Pessoal',status:'a fazer',criado:Date.now(),concluidoEm:''})){$('#ac-t').value='';$('#ac-h').value='';toast(h?'Compromisso criado e enviado ao Google Agenda':'Compromisso criado')}};
 
 /* ---------- botão Falar: segure para falar; prévia editável; corrigir; confirmar ---------- */
 const MIC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
@@ -634,7 +751,7 @@ if(!CAN_REC)$('#gmic2').classList.add('hide');
 $('#gfab').classList.remove('hide');$('#gkb').classList.remove('hide');micUI();renderPrev();
 
 /* ---------- atualização automática ---------- */
-const BUILD='2026-12-02-6';
+const BUILD='2026-12-02-7';
 async function checarVersao(){if(/teste\.html$/.test(location.pathname))return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=await r.json();
 if(v&&v.build&&v.build!==BUILD&&!listening&&!busy){let tent={};try{tent=JSON.parse(sessionStorage.getItem('painel_upd')||'{}')}catch(e){}if(tent[v.build])return;tent[v.build]=1;try{sessionStorage.setItem('painel_upd',JSON.stringify(tent))}catch(e){}toast('Atualizando o painel...');setTimeout(()=>location.replace(location.pathname+'?v='+encodeURIComponent(v.build)),400)}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checarVersao()});
