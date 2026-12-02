@@ -200,10 +200,9 @@ tr.tot td{font-weight:600;border-bottom:0}
     <div class="card">
       <div class="row between"><h2 style="margin:0">Agenda</h2><div class="mnav"><button class="x" data-cnav="-1" aria-label="Mês anterior">‹</button><strong id="h-cmes" style="min-width:110px"></strong><button class="x" data-cnav="1" aria-label="Próximo mês">›</button></div></div>
       <div class="cal" id="h-cal" style="margin-top:12px"></div>
-      <div class="legend"><span><i></i>tarefas</span><span><i class="c"></i>contas</span><span><i class="n"></i>diário</span></div>
-      <h3 style="margin-top:16px" id="h-agt"></h3>
+      <h3 style="margin-top:16px">Próximos compromissos</h3>
       <ul class="list" id="h-ag"></ul>
-      <div class="row between" style="margin-top:6px"><span></span><button class="lk" data-go="agenda">Abrir agenda e diário →</button></div>
+      <div class="row between" style="margin-top:6px"><span class="meta">Toque num dia para abrir</span><button class="lk" data-go="agenda">Abrir agenda e diário →</button></div>
     </div>
     <div class="card">
       <div class="row between"><div class="meta">Gasto em <span id="h-mes"></span></div><button class="lk" data-go="financas">Ver finanças →</button></div>
@@ -218,7 +217,7 @@ tr.tot td{font-weight:600;border-bottom:0}
 <!-- ============ AGENDA ============ -->
 <section id="v-agenda" class="grid g2">
   <div class="card">
-    <div class="row between"><h2 style="margin:0">Agenda</h2><div class="mnav"><button class="x" data-cnav="-1" aria-label="Mês anterior">‹</button><strong id="a-cmes"></strong><button class="x" data-cnav="1" aria-label="Próximo mês">›</button></div></div>
+    <div class="row between"><h2 style="margin:0">Agenda</h2><div class="mnav"><button class="x" data-amnav="-1" aria-label="Mês anterior">‹</button><strong id="a-cmes"></strong><button class="x" data-amnav="1" aria-label="Próximo mês">›</button></div></div>
     <div class="cal big" id="a-cal" style="margin-top:12px"></div>
     <div class="legend"><span><i></i>tarefas e compromissos</span><span><i class="c"></i>contas previstas</span><span><i class="n"></i>diário</span></div>
   </div>
@@ -380,7 +379,7 @@ const MOODS=['Ruim','Fraco','Ok','Bom','Ótimo'];
 const PERS=[['manha','Manhã','até 12h'],['tarde','Tarde','12h às 18h'],['noite','Noite','depois das 18h']];
 const PERN={manha:'Manhã',tarde:'Tarde',noite:'Noite'};
 const NOWPER=NOW.getHours()<12?'manha':NOW.getHours()<18?'tarde':'noite';
-const S={desp:[],rec:[],tar:[],diario:[],rot:[],rotDia:[],cfg:{},temChave:true,mes:TODAY.slice(0,7),filtro:'hoje',limDraft:null,dia:TODAY,vis:'dia',cmes:TODAY.slice(0,7)};
+const S={desp:[],rec:[],tar:[],diario:[],rot:[],rotDia:[],cfg:{},temChave:true,mes:TODAY.slice(0,7),filtro:'hoje',limDraft:null,dia:TODAY,vis:'dia',cmes:TODAY.slice(0,7),adia:TODAY};
 
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),2600)};
 const note=t=>{const e=$('#note');e.textContent=t;e.style.display=t?'block':'none'};
@@ -519,15 +518,15 @@ const tot=(now?blocos.length:0)+tasks.length,ok=(now?blocos.filter(b=>S.rotDia.i
 return {html:(groups||'<div class="empty">Nada planejado para este dia. Adicione uma tarefa abaixo ou fale no botão do microfone.</div>')+(ct.length?`<div class="per"><h3>Contas do dia</h3><ul class="list">${ct.map(contaLi).join('')}</ul></div>`:''),prog:tot?ok+' de '+tot+' feitos':''}}
 function listaDias(dias,vazio){let n=0;const h=dias.map(d=>{const ts=sortT(tarDe(d).filter(t=>d===TODAY||t.prazo===d)),ct=contasDe(d);
  if(!ts.length&&!ct.length&&!vazio)return '';n+=ts.length;
- return `<div class="dayh ${d===TODAY?'td':''}"><button class="ghost" data-dia="${d}">${nomeDia(d)}${d===TODAY||d===addDays(TODAY,1)?' · '+br(d).slice(0,5):''}</button><span class="meta">${ts.length?ts.filter(t=>t.status==='feito').length+'/'+ts.length:''}</span></div>
+ return `<div class="dayh ${d===TODAY?'td':''}"><button class="ghost" data-tdia="${d}">${nomeDia(d)}${d===TODAY||d===addDays(TODAY,1)?' · '+br(d).slice(0,5):''}</button><span class="meta">${ts.length?ts.filter(t=>t.status==='feito').length+'/'+ts.length:''}</span></div>
  <ul class="list">${ts.map(t=>taskRow(t,true)).join('')}${ct.map(contaLi).join('')}${!ts.length&&!ct.length?'<li class="empty">Livre</li>':''}</ul>`}).join('');
  return {html:h||'<div class="empty">Nenhuma tarefa com data neste mês.</div>',n}}
-function calHtml(m,big){const first=m+'-01';const st=iniSem(first);let h=DSEM.map(x=>`<div class="wd">${x[0].toUpperCase()}</div>`).join('');
+function calHtml(m,big,attr,sel){const first=m+'-01';const st=iniSem(first);let h=DSEM.map(x=>`<div class="wd">${x[0].toUpperCase()}</div>`).join('');
 for(let i=0;i<42;i++){const d=addDays(st,i);if(i>=35&&d.slice(0,7)!==m)break;
  const ts=S.tar.filter(t=>t.prazo===d),ct=contasDe(d),nt=notasDe(d);
  const dots=`<span class="dots">${ts.length?'<i></i>':''}${ct.length?'<i class="c"></i>':''}${nt.length?'<i class="n"></i>':''}</span>`;
  const evs=big?sortT(ts).slice(0,3).map(t=>`<span class="ev">${t.hora?esc(t.hora)+' ':''}${esc(t.titulo)}</span>`).join('')+ct.slice(0,big?1:0).map(x=>`<span class="ev c">${esc(x.descricao)}</span>`).join('')+(ts.length>3?`<span class="ev">+${ts.length-3}</span>`:''):'';
- h+=`<button data-dia="${d}" class="${d.slice(0,7)!==m?'out':''} ${d===TODAY?'td':''} ${d===S.dia?'sel':''}" aria-label="${br(d)}"><span class="n">${+d.slice(8)}</span>${dots}${evs}</button>`}
+ h+=`<button ${attr}="${d}" class="${d.slice(0,7)!==m?'out':''} ${d===TODAY?'td':''} ${d===sel?'sel':''}" aria-label="${br(d)}"><span class="n">${+d.slice(8)}</span>${dots}${evs}</button>`}
 return h}
 function agendaItens(d){const it=[];
 for(const t of tarDe(d).filter(t=>t.prazo===d||d===TODAY))it.push({h:t.hora||'',k:t.hora||'~'+(perT(t)||'z'),html:taskRow(t,true)});
@@ -551,12 +550,11 @@ const isNow=S.vis==='dia'?S.dia===TODAY:S.vis==='semana'?iniSem(S.dia)===iniSem(
 $('#h-back').classList.toggle('hide',isNow);
 $('#qt').placeholder='Nova tarefa para '+(S.vis==='dia'?nomeDia(S.dia).toLowerCase():'hoje');
 /* agenda resumida */
-$('#h-cmes').textContent=mesNome(S.cmes);$('#h-cal').innerHTML=calHtml(S.cmes,false);
-$('#h-agt').textContent=nomeDiaL(S.dia);
-const it=agendaItens(S.dia),ct=contasDe(S.dia),nt=notasDe(S.dia);
-$('#h-ag').innerHTML=(it.slice(0,6).map(x=>x.html).join('')+(it.length>6?`<li class="meta">+${it.length-6} itens</li>`:'')+ct.map(contaLi).join('')+(nt.length?`<li><span class="hora">${esc(nt[nt.length-1].hora)}</span><div class="grow"><div class="meta">Diário</div><div>${esc(String(nt[nt.length-1].texto).slice(0,140))}</div></div></li>`:''))||'<li class="empty">Dia livre.</li>';
+$('#h-cmes').textContent=mesNome(S.cmes);$('#h-cal').innerHTML=calHtml(S.cmes,false,'data-cal',TODAY);
+const prox=S.tar.filter(t=>t.status!=='feito'&&t.prazo&&t.hora&&(t.prazo>TODAY||(t.prazo===TODAY&&t.hora>=hhmm()))).sort((a,b)=>(a.prazo+a.hora).localeCompare(b.prazo+b.hora)).slice(0,4);
+$('#h-ag').innerHTML=prox.length?prox.map(t=>`<li><span class="hora">${esc(t.hora)}</span><div class="grow"><div>${esc(t.titulo)}</div><div class="meta">${nomeDia(t.prazo)}${t.evento?' · no Google Agenda':''}</div></div></li>`).join(''):'<li class="empty">Nenhum compromisso com horário marcado.</li>';
 renderAgenda()}
-function renderAgenda(){const d=S.dia;$('#a-cmes').textContent=mesNome(S.cmes);$('#a-cal').innerHTML=calHtml(S.cmes,true);
+function renderAgenda(){const d=S.adia;$('#a-cmes').textContent=mesNome(S.ames||d.slice(0,7));$('#a-cal').innerHTML=calHtml(S.ames||d.slice(0,7),true,'data-adia',d);
 $('#a-dlabel').textContent=nomeDiaL(d);$('#a-back').classList.toggle('hide',d===TODAY);
 const it=agendaItens(d),ct=contasDe(d);
 $('#a-day').innerHTML=(it.map(x=>x.html).join('')+ct.map(contaLi).join(''))||'<li class="empty">Nenhum compromisso neste dia.</li>';
@@ -574,15 +572,19 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('button')
 if(b.dataset.del){const[aba,id]=b.dataset.del.split(':');arm(b,()=>{b.disabled=true;run('remover',aba,id).then(()=>toast('Excluído'))})}
 if(b.dataset.conf){const[aba,id]=b.dataset.conf.split(':');b.disabled=true;run('atualizar',aba,id,{status:'realizado'}).then(()=>toast('Confirmado'))}
 if(b.dataset.f){S.filtro=b.dataset.f;renderTar()}
-if(b.dataset.mood){const h=+b.dataset.mood;const en=S.diario.filter(x=>x.data===S.dia);document.querySelectorAll('[data-mood]').forEach(x=>x.classList.toggle('on',x===b));
- if(en.length)run('atualizar','Diario',en[en.length-1].id,{humor:h});else run('adicionar','Diario',{data:S.dia,hora:S.dia===TODAY?hhmm():'',texto:'',humor:h})}
+if(b.dataset.mood){const h=+b.dataset.mood;const en=S.diario.filter(x=>x.data===S.adia);document.querySelectorAll('[data-mood]').forEach(x=>x.classList.toggle('on',x===b));
+ if(en.length)run('atualizar','Diario',en[en.length-1].id,{humor:h});else run('adicionar','Diario',{data:S.adia,hora:S.adia===TODAY?hhmm():'',texto:'',humor:h})}
 if(b.dataset.go)showTab(b.dataset.go);
 if(b.dataset.vis){S.vis=b.dataset.vis;renderHoje()}
 if(b.dataset.dnav){const n=+b.dataset.dnav;setDia(S.vis==='dia'?addDays(S.dia,n):S.vis==='semana'?addDays(S.dia,7*n):shiftMes(S.dia.slice(0,7),n)+(shiftMes(S.dia.slice(0,7),n)===TODAY.slice(0,7)?TODAY.slice(7):'-01'));renderHoje()}
-if(b.dataset.anav){setDia(addDays(S.dia,+b.dataset.anav));renderHoje()}
+if(b.dataset.anav){S.adia=addDays(S.adia,+b.dataset.anav);S.ames=S.adia.slice(0,7);renderAgenda()}
+if(b.dataset.amnav){S.ames=shiftMes(S.ames||S.adia.slice(0,7),+b.dataset.amnav);renderAgenda()}
+if(b.dataset.adia){S.adia=b.dataset.adia;S.ames=S.adia.slice(0,7);renderAgenda()}
+if(b.dataset.cal){S.adia=b.dataset.cal;S.ames=S.adia.slice(0,7);renderAgenda();showTab('agenda')}
+if(b.dataset.tdia){setDia(b.dataset.tdia);S.vis='dia';renderHoje()}
 if(b.dataset.cnav){S.cmes=shiftMes(S.cmes,+b.dataset.cnav);renderHoje()}
-if(b.dataset.dia){setDia(b.dataset.dia);S.vis='dia';renderHoje()}
-if(b.id==='h-back'||b.id==='a-back'){setDia(TODAY);renderHoje()}});
+if(b.id==='h-back'){setDia(TODAY);renderHoje()}
+if(b.id==='a-back'){S.adia=TODAY;S.ames=TODAY.slice(0,7);renderAgenda()}});
 document.addEventListener('change',ev=>{const t=ev.target;
 if(t.dataset.tog){const d=t.checked;const x=S.tar.find(k=>k.id===t.dataset.tog);if(x){x.status=d?'feito':'a fazer';x.concluidoEm=d?TODAY:''}render();
  run('atualizar','Tarefas',t.dataset.tog,{status:d?'feito':'a fazer',concluidoEm:d?TODAY:''});if(d)toast('Feito!')}
@@ -626,9 +628,9 @@ await run('adicionar','Tarefas',{titulo:t,prazo:S.vis==='dia'?S.dia:TODAY,period
 $('#f-rot').onsubmit=async ev=>{ev.preventDefault();const a=$('#r-atv').value.trim();if(!a)return;
 if(await run('adicionar','Rotina',{periodo:$('#r-per').value,hora:$('#r-hora').value||'',atividade:a,dias:$('#r-dias').value})){$('#r-atv').value='';$('#r-hora').value='';toast('Bloco adicionado')}};
 $('#f-dtype').onsubmit=async ev=>{ev.preventDefault();const t=$('#dtype').value.trim();if(!t)return;$('#dtype').value='';
-if(await run('adicionar','Diario',{data:S.dia,hora:S.dia===TODAY?hhmm():'',texto:t,humor:0}))toast('Registrado no diário')};
+if(await run('adicionar','Diario',{data:S.adia,hora:S.adia===TODAY?hhmm():'',texto:t,humor:0}))toast('Registrado no diário')};
 $('#f-comp').onsubmit=async ev=>{ev.preventDefault();const t=$('#ac-t').value.trim();if(!t)return;const h=$('#ac-h').value||'';
-if(await run('adicionar','Tarefas',{titulo:t,prazo:S.dia,hora:h,duracao:0,periodo:'',prioridade:'média',categoria:'Pessoal',status:'a fazer',criado:Date.now(),concluidoEm:''})){$('#ac-t').value='';$('#ac-h').value='';toast(h?'Compromisso criado e enviado ao Google Agenda':'Compromisso criado')}};
+if(await run('adicionar','Tarefas',{titulo:t,prazo:S.adia,hora:h,duracao:0,periodo:'',prioridade:'média',categoria:'Pessoal',status:'a fazer',criado:Date.now(),concluidoEm:''})){$('#ac-t').value='';$('#ac-h').value='';toast(h?'Compromisso criado e enviado ao Google Agenda':'Compromisso criado')}};
 
 /* ---------- botão Falar: segure para falar; prévia editável; corrigir; confirmar ---------- */
 const MIC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
@@ -751,7 +753,7 @@ if(!CAN_REC)$('#gmic2').classList.add('hide');
 $('#gfab').classList.remove('hide');$('#gkb').classList.remove('hide');micUI();renderPrev();
 
 /* ---------- atualização automática ---------- */
-const BUILD='2026-12-02-7';
+const BUILD='2026-12-02-8';
 async function checarVersao(){if(/teste\.html$/.test(location.pathname))return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=await r.json();
 if(v&&v.build&&v.build!==BUILD&&!listening&&!busy){let tent={};try{tent=JSON.parse(sessionStorage.getItem('painel_upd')||'{}')}catch(e){}if(tent[v.build])return;tent[v.build]=1;try{sessionStorage.setItem('painel_upd',JSON.stringify(tent))}catch(e){}toast('Atualizando o painel...');setTimeout(()=>location.replace(location.pathname+'?v='+encodeURIComponent(v.build)),400)}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checarVersao()});
