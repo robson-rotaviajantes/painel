@@ -1,0 +1,923 @@
+/**
+ * Painel do Robson — programa que fica dentro da planilha.
+ * Não precisa mexer em nada aqui. A chave do Gemini é salva pela própria página.
+ */
+
+const ABAS = {
+  Despesas: ['id', 'data', 'descricao', 'valor', 'categoria', 'pagamento', 'status', 'criado', 'cartao', 'recorrente', 'conta'],
+  Receitas: ['id', 'data', 'descricao', 'valor', 'categoria', 'pagamento', 'status', 'criado', 'cartao', 'recorrente', 'conta'],
+  Tarefas: ['id', 'titulo', 'prazo', 'periodo', 'prioridade', 'categoria', 'status', 'criado', 'concluidoEm', 'hora', 'duracao', 'evento', 'recorrente'],
+  Recorrentes: ['id', 'tipo', 'titulo', 'valor', 'categoria', 'pagamento', 'cartao', 'freq', 'dia', 'semana', 'hora', 'periodo', 'prioridade', 'inicio', 'ativo', 'criado'],
+  Metas: ['id', 'nome', 'alvo', 'guardado', 'prazo', 'criado'],
+  Diario: ['id', 'data', 'hora', 'texto', 'humor'],
+  Rotina: ['id', 'periodo', 'hora', 'atividade', 'dias'],
+  RotinaDia: ['id', 'data', 'bloco'],
+  Config: ['chave', 'json']
+};
+const PLANILHA_ID = '15NfsPZEhd2aUO2xy1vEsdVjcwhaGLeQGPpYRI-mWSbc';
+function planilha_() { return SpreadsheetApp.openById(PLANILHA_ID); }
+const NUMEROS = { valor: true, criado: true, humor: true, duracao: true, alvo: true, guardado: true };
+const MODELOS = ['gemini-flash-lite-latest', 'gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-2.5-flash'];
+
+/* ---------------- acesso ---------------- */
+const PAGINA = 'https://robson-rotaviajantes.github.io/painel/';
+
+function doGet() {
+  return HtmlService.createHtmlOutput('<div style="font:18px sans-serif;padding:24px">O Painel do Robson agora fica em <a href="' + PAGINA + '" target="_top">' + PAGINA + '</a></div>')
+    .setTitle('Painel do Robson')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+const API_ = {
+  carregar: carregar_, adicionar: adicionar_, atualizar: atualizar_, remover: remover_,
+  salvarConfig: salvarConfig_, marcarRotina: marcarRotina_, salvarChave: salvarChave_,
+  organizar: organizar_, organizarAudio: organizarAudio_, desfazer: desfazer_,
+  interpretar: interpretar_, interpretarAudio: interpretarAudio_, salvarItens: salvarItens_,
+  interpretarArquivo: interpretarArquivo_, salvarRecorrente: salvarRecorrente_, removerRecorrente: removerRecorrente_,
+  moverTarefas: moverTarefas_, guardarMeta: guardarMeta_
+};
+
+function doPost(e) {
+  let out;
+  try {
+    const req = JSON.parse(e.postData.contents);
+    const tok = PropertiesService.getScriptProperties().getProperty('API_TOKEN');
+    if (!tok || req.token !== tok) throw new Error('ACESSO_NEGADO');
+    if (req.fn === 'ping') { out = { ok: 'ok' }; }
+    else {
+      const fn = API_[req.fn];
+      if (!fn) throw new Error('Função inválida');
+      out = { ok: fn.apply(null, req.args || []) };
+    }
+  } catch (err) {
+    out = { erro: String((err && err.message) || err) };
+  }
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}
+
+/** Rode esta função no editor para receber por e-mail o link que conecta o celular. */
+function enviarLinkDeAcesso() {
+  const props = PropertiesService.getScriptProperties();
+  let tok = props.getProperty('API_TOKEN');
+  if (!tok) {
+    tok = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+    props.setProperty('API_TOKEN', tok);
+  }
+  const link = PAGINA + '#acesso=' + tok;
+  MailApp.sendEmail(Session.getEffectiveUser().getEmail(), 'Painel do Robson: seu link de acesso',
+    'Abra este link no celular para conectar o painel:\n\n' + link + '\n\nNão compartilhe este link: ele dá acesso aos seus dados.');
+  return 'Link enviado por e-mail.';
+}
+
+function preparar_() {
+  const ss = planilha_();
+  Object.keys(ABAS).forEach(function (nome) {
+    let sh = ss.getSheetByName(nome);
+    if (!sh) {
+      sh = ss.insertSheet(nome);
+      sh.getRange(1, 1, 1, ABAS[nome].length).setValues([ABAS[nome]]).setFontWeight('bold');
+      sh.setFrozenRows(1);
+      sh.getRange('A:Z').setNumberFormat('@'); // tudo como texto; números são gravados à parte
+      ABAS[nome].forEach(function (col, i) {
+        if (NUMEROS[col]) sh.getRange(2, i + 1, sh.getMaxRows() - 1, 1).setNumberFormat('0.##');
+      });
+    } else if (sh.getLastColumn() < ABAS[nome].length) {
+      const ini = sh.getLastColumn();
+      sh.getRange(1, 1, 1, ABAS[nome].length).setValues([ABAS[nome]]).setFontWeight('bold');
+      for (let i = ini; i < ABAS[nome].length; i++) {
+        sh.getRange(1, i + 1, sh.getMaxRows(), 1).setNumberFormat(NUMEROS[ABAS[nome][i]] ? '0.##' : '@');
+      }
+    }
+  });
+  const padrao = ss.getSheetByName('Página1') || ss.getSheetByName('Sheet1');
+  if (padrao && ss.getSheets().length > 1 && padrao.getLastRow() === 0) ss.deleteSheet(padrao);
+}
+
+/* ---------------- leitura ---------------- */
+function lerAba_(nome) {
+  const sh = planilha_().getSheetByName(nome);
+  const cols = ABAS[nome];
+  const n = sh.getLastRow() - 1;
+  if (n < 1) return [];
+  const rg = sh.getRange(2, 1, n, cols.length);
+  const vals = rg.getValues();
+  const disp = cols.indexOf('hora') >= 0 ? rg.getDisplayValues() : null;
+  return vals.map(function (r, k) { return [r, k]; }).filter(function (p) { return p[0][0] !== ''; }).map(function (p) {
+    const r = p[0];
+    const o = {};
+    cols.forEach(function (c, i) {
+      let v = r[i];
+      if (v instanceof Date && (c === 'hora' || v.getFullYear() < 1901)) {
+        const m = /(\d{1,2}):(\d{2})/.exec(disp ? disp[p[1]][i] : '');
+        v = m ? ('0' + m[1]).slice(-2) + ':' + m[2] : '';
+      } else if (v instanceof Date) v = Utilities.formatDate(v, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+      o[c] = NUMEROS[c] ? (Number(v) || 0) : String(v);
+    });
+    return o;
+  });
+}
+
+function carregar_() {
+  preparar_();
+  gerarRecorrentes_(false);
+  const cfg = {};
+  lerAba_('Config').forEach(function (r) { try { cfg[r.chave] = JSON.parse(r.json); } catch (e) {} });
+  return {
+    desp: lerAba_('Despesas'),
+    rec: lerAba_('Receitas'),
+    tar: lerAba_('Tarefas'),
+    diario: lerAba_('Diario'),
+    rot: lerAba_('Rotina'),
+    rotDia: lerAba_('RotinaDia'),
+    recorr: lerAba_('Recorrentes'),
+    metas: lerAba_('Metas'),
+    cfg: { categorias: cfg.categorias, categoriasReceita: cfg.categoriasReceita, limites: cfg.limites || {}, cartoes: cfg.cartoes || [], contas: cfg.contas || [], resumo: !!PropertiesService.getScriptProperties().getProperty('RESUMO_ATIVO') },
+    temChave: !!PropertiesService.getScriptProperties().getProperty('GEMINI_KEY')
+  };
+}
+
+/* ---------------- gravação ---------------- */
+function novoId_() { return Utilities.getUuid().slice(0, 12); }
+
+function linha_(nome, obj) {
+  return ABAS[nome].map(function (c) {
+    const v = obj[c];
+    if (NUMEROS[c]) return Number(v) || 0;
+    return v === undefined || v === null ? '' : String(v);
+  });
+}
+
+function adicionar_(nome, obj) {
+  if (!ABAS[nome] || nome === 'Config') throw new Error('Aba inválida');
+  const o = Object.assign({}, obj, { id: novoId_() });
+  ULTIMO_EVENTO_ = '';
+  if (nome === 'Tarefas') { o.periodo = o.periodo || periodoDaHora_(o.hora); o.evento = o.agenda === false ? '' : criarEvento_(o); ULTIMO_EVENTO_ = o.evento; }
+  const sh = planilha_().getSheetByName(nome);
+  sh.appendRow(linha_(nome, o));
+  textoHora_(sh, sh.getLastRow(), nome, o.hora);
+  return o.id;
+}
+
+/* ---------------- Google Agenda ---------------- */
+let ULTIMO_EVENTO_ = '';
+
+// grava a hora como texto (sem isso a planilha transforma 10:00 em data de 1899)
+function textoHora_(sh, ln, nome, hora) {
+  const i = ABAS[nome].indexOf('hora');
+  if (i < 0) return;
+  sh.getRange(ln, i + 1).setNumberFormat('@').setValue(String(hora || ''));
+}
+
+// rodar no editor: testa o fluxo completo de voz por texto (cria e apaga uma tarefa)
+function testeFluxo() {
+  const tz = 'America/Sao_Paulo', agora = new Date();
+  const ctx = { hoje: Utilities.formatDate(agora, tz, 'yyyy-MM-dd'), ontem: '', amanha: '', diaSemana: '', cats: ['Outros'], rcats: ['Outros'], tcats: ['Pessoal', 'Casa', 'Rota Viajantes', 'Finanças', 'Outros'], pags: ['Pix', 'Débito', 'Crédito', 'Dinheiro', 'Transferência'], hora: Utilities.formatDate(agora, tz, 'HH:mm') };
+  const p = interpretar_('teste do painel dia 31 de dezembro às 10 da manhã', ctx);
+  console.log('previa: ' + JSON.stringify(p.tarefas));
+  const r = salvarItens_(p, ctx);
+  console.log('linhas: ' + JSON.stringify(r.linhas));
+  const id = r.criados[0] && r.criados[0].id;
+  console.log('gravado: ' + JSON.stringify(lerAba_('Tarefas').filter(function (x) { return x.id === id; })));
+  desfazer_(r.criados);
+}
+
+// rodar no editor para testar o Google Agenda
+function testeAgenda() {
+  const cal = CalendarApp.getDefaultCalendar();
+  console.log('agenda: ' + cal.getName());
+  const id = criarEvento_({ titulo: 'Teste do Painel', prazo: '2026-12-31', hora: '10:00', duracao: 15 });
+  console.log('evento: ' + id);
+  if (id) apagarEvento_(id);
+}
+
+// rodar no editor para conferir as últimas tarefas
+function verTarefas() {
+  const sh = planilha_().getSheetByName('Tarefas');
+  const n = sh.getLastRow();
+  const ini = Math.max(2, n - 4);
+  const rg = sh.getRange(ini, 1, n - ini + 1, ABAS.Tarefas.length);
+  console.log(JSON.stringify(ABAS.Tarefas));
+  console.log(JSON.stringify(rg.getValues()));
+  console.log(JSON.stringify(rg.getDisplayValues()));
+  console.log(JSON.stringify(lerAba_('Tarefas').slice(-5)));
+  console.log('erro agenda: ' + PropertiesService.getScriptProperties().getProperty('ERRO_AGENDA'));
+}
+
+function periodoDaHora_(h) {
+  const m = /^(\d{2}):(\d{2})$/.exec(String(h || ''));
+  if (!m) return '';
+  const n = Number(m[1]);
+  return n < 12 ? 'manha' : n < 18 ? 'tarde' : 'noite';
+}
+
+function criarEvento_(t) {
+  const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(t.prazo || ''));
+  const h = /^(\d{2}):(\d{2})$/.exec(String(t.hora || ''));
+  if (!d || !h) return '';
+  try {
+    const ini = new Date(Number(d[1]), Number(d[2]) - 1, Number(d[3]), Number(h[1]), Number(h[2]));
+    const fim = new Date(ini.getTime() + (Number(t.duracao) || 60) * 60000);
+    return CalendarApp.getDefaultCalendar().createEvent(String(t.titulo), ini, fim, { description: 'Criado pelo Painel do Robson' }).getId();
+  } catch (e) {
+    console.log('Agenda: ' + e);
+    PropertiesService.getScriptProperties().setProperty('ERRO_AGENDA', new Date().toISOString() + ' ' + e);
+    return '';
+  }
+}
+
+function apagarEvento_(id) {
+  if (!id) return;
+  try { const ev = CalendarApp.getDefaultCalendar().getEventById(String(id)); if (ev) ev.deleteEvent(); } catch (e) { console.log('Agenda: ' + e); }
+}
+
+/** Rode uma vez no editor para liberar o acesso à Agenda. */
+function autorizarAgenda() {
+  return 'Agenda liberada: ' + CalendarApp.getDefaultCalendar().getName() + ' (' + Session.getScriptTimeZone() + ')';
+}
+
+function acharLinha_(sh, id) {
+  const n = sh.getLastRow() - 1;
+  if (n < 1) return -1;
+  const ids = sh.getRange(2, 1, n, 1).getValues();
+  for (let i = 0; i < ids.length; i++) if (String(ids[i][0]) === String(id)) return i + 2;
+  return -1;
+}
+
+function atualizar_(nome, id, patch) {
+  const sh = planilha_().getSheetByName(nome);
+  const ln = acharLinha_(sh, id);
+  if (ln < 0) return false;
+  const cols = ABAS[nome];
+  Object.keys(patch).forEach(function (k) {
+    const i = cols.indexOf(k);
+    if (i > 0 && k === 'hora') textoHora_(sh, ln, nome, patch[k]);
+    else if (i > 0) sh.getRange(ln, i + 1).setValue(NUMEROS[k] ? Number(patch[k]) || 0 : String(patch[k]));
+  });
+  return true;
+}
+
+function remover_(nome, id) {
+  const sh = planilha_().getSheetByName(nome);
+  const ln = acharLinha_(sh, id);
+  if (ln > 0 && nome === 'Tarefas') apagarEvento_(sh.getRange(ln, ABAS.Tarefas.indexOf('evento') + 1).getValue());
+  if (ln > 0) sh.deleteRow(ln);
+  return ln > 0;
+}
+
+function salvarConfig_(chave, valor) {
+  const sh = planilha_().getSheetByName('Config');
+  const n = sh.getLastRow() - 1;
+  const ks = n > 0 ? sh.getRange(2, 1, n, 1).getValues() : [];
+  for (let i = 0; i < ks.length; i++) {
+    if (ks[i][0] === chave) { sh.getRange(i + 2, 2).setValue(JSON.stringify(valor)); return true; }
+  }
+  sh.appendRow([chave, JSON.stringify(valor)]);
+  return true;
+}
+
+function marcarRotina_(data, bloco, feito) {
+  const sh = planilha_().getSheetByName('RotinaDia');
+  const id = data + '_' + bloco;
+  const ln = acharLinha_(sh, id);
+  if (feito && ln < 0) sh.appendRow([id, data, bloco]);
+  if (!feito && ln > 0) sh.deleteRow(ln);
+  return true;
+}
+
+function salvarChave_(chave) {
+  chave = String(chave || '').trim();
+  if (!chave) throw new Error('Chave vazia');
+  PropertiesService.getScriptProperties().setProperty('GEMINI_KEY', chave);
+  return true;
+}
+
+/* ---------------- Gemini ---------------- */
+function perguntarGemini_(prompt, anexo) {
+  const chave = PropertiesService.getScriptProperties().getProperty('GEMINI_KEY');
+  if (!chave) throw new Error('SEM_CHAVE');
+  const mimes = anexo ? [anexo.mime, anexo.mime.replace(/^audio\//, 'video/')] : [null];
+  let ultimoErro = '';
+  for (let k = 0; k < mimes.length; k++) {
+    const parts = [{ text: prompt }];
+    if (anexo) parts.push({ inline_data: { mime_type: mimes[k], data: anexo.data } });
+    for (let m = 0; m < MODELOS.length; m++) {
+      const resp = UrlFetchApp.fetch(
+        'https://generativelanguage.googleapis.com/v1beta/models/' + MODELOS[m] + ':generateContent',
+        {
+          method: 'post',
+          contentType: 'application/json',
+          headers: { 'x-goog-api-key': chave },
+          payload: JSON.stringify({
+            contents: [{ role: 'user', parts: parts }],
+            generationConfig: { responseMimeType: 'application/json', temperature: 0.2 }
+          }),
+          muteHttpExceptions: true
+        }
+      );
+      const code = resp.getResponseCode();
+      if (code === 200) {
+        const j = JSON.parse(resp.getContentText());
+        const txt = (((j.candidates || [])[0] || {}).content || {}).parts;
+        const texto = (txt || []).map(function (p) { return p.text || ''; }).join('');
+        return extrairJson_(texto);
+      }
+      ultimoErro = code + ' ' + resp.getContentText().slice(0, 300);
+      if ((code === 400 || code === 401 || code === 403) && /API key|API_KEY|permission/i.test(ultimoErro)) throw new Error('CHAVE_INVALIDA');
+      if (code === 400) break; // formato do áudio: tenta o próximo tipo
+      // 404 (modelo não existe), 429 (limite) ou 5xx: tenta o próximo modelo
+    }
+  }
+  if (/^429/.test(ultimoErro)) throw new Error('LIMITE');
+  throw new Error('FALHA ' + ultimoErro);
+}
+
+function extrairJson_(t) {
+  t = String(t || '').trim();
+  try { return JSON.parse(t); } catch (e) {}
+  const a = t.indexOf('{'), b = t.lastIndexOf('}');
+  if (a >= 0 && b > a) return JSON.parse(t.slice(a, b + 1));
+  throw new Error('Resposta sem JSON');
+}
+
+/**
+ * Recebe o texto falado, pede ao Gemini para separar e grava tudo.
+ * contexto: {hoje, ontem, amanha, diaSemana, cats, rcats, tcats, pags, hora}
+ * Retorna {linhas: [texto], criados: [{aba, id}]}
+ */
+function organizar_(texto, ctx) { return organizarInterno_(texto, ctx, null); }
+
+function organizarAudio_(b64, mime, ctx) {
+  if (!b64) return { linhas: [], criados: [], transcricao: '' };
+  return organizarInterno_('', ctx, { mime: String(mime || 'audio/mp4').split(';')[0], data: String(b64) });
+}
+
+function organizarInterno_(texto, ctx, anexo) {
+  texto = String(texto || '').trim().slice(0, 6000);
+  if (!texto && !anexo) return { linhas: [], criados: [] };
+  if (!PropertiesService.getScriptProperties().getProperty('GEMINI_KEY')) throw new Error('SEM_CHAVE');
+  const prompt =
+    'Você organiza o que o Robson fala para o painel pessoal dele. Hoje é ' + ctx.diaSemana + ', ' + ctx.hoje +
+    ' (formato aaaa-mm-dd). Ontem: ' + ctx.ontem + '. Amanhã: ' + ctx.amanha + '.\n' +
+    'Separe a fala abaixo em itens, registrando só o que ele realmente disse. Uma fala pode ter vários itens de tipos diferentes.\n\n' +
+    'Responda só com este JSON:\n' +
+    '{"despesas":[{"data":"aaaa-mm-dd","descricao":"curta","valor":45.9,"categoria":"","pagamento":"","status":"realizado"}],' +
+    '"receitas":[{"data":"aaaa-mm-dd","descricao":"curta","valor":0,"categoria":"","pagamento":"","status":"realizado"}],' +
+    '"tarefas":[{"titulo":"","prazo":"aaaa-mm-dd ou vazio","hora":"hh:mm ou vazio","duracao":0,"periodo":"manha|tarde|noite ou vazio","prioridade":"alta|média|baixa","categoria":""}],' +
+    '"diario":{"texto":"","humor":0}}\n\n' +
+    'Regras:\n' +
+    '- Despesa = dinheiro que saiu ou vai sair. Categorias: ' + ctx.cats.join(', ') + '.\n' +
+    '- Receita = dinheiro que entrou ou vai entrar. Categorias: ' + ctx.rcats.join(', ') + '.\n' +
+    '- pagamento: ' + ctx.pags.join(', ') + '. Se ele não disser, use Pix.\n' +
+    '- status "previsto" quando ainda vai acontecer ("vou pagar", "vence dia 10", "vai entrar"); "realizado" quando já aconteceu.\n' +
+    '- data: o dia em que aconteceu ou vai acontecer; sem menção, hoje.\n' +
+    '- Valores em reais como número (ex: "mil e quinhentos" = 1500).\n' +
+    '- Tarefa = algo que ele precisa fazer. Categorias: ' + ctx.tcats.join(', ') + '. Sugira a prioridade pelo peso do que ele disse. periodo só se ele disser manhã, tarde, noite ou um horário.\n' +
+    '- hora: se ele disser um horário, use formato 24h hh:mm (ex.: "10 da manhã" = 10:00, "3 da tarde" = 15:00, "8 e meia da noite" = 20:30) e defina periodo pelo horário (antes de 12h manha, de 12h a 18h tarde, depois noite). Se disser o horário mas não o dia, prazo = hoje se ainda não passou (agora são ' + ctx.hora + '), senão amanhã. duracao: minutos que a atividade dura, só se ele disser; senão 0.\n' +
+    '- diario = relato de como foi ou está o dia, o que aconteceu, como ele se sente. Escreva em primeira pessoa, com as palavras dele, só tirando repetições e vícios de fala. humor de 1 (ruim) a 5 (ótimo) só se der para perceber, senão 0. Sem relato: "diario": null.\n' +
+    '- Listas vazias quando não houver itens daquele tipo.\n\n' +
+    (anexo ? 'A fala está no áudio anexado (português do Brasil). Inclua também no JSON o campo "transcricao" com o texto do que ele falou.' : 'Fala:\n"""' + texto + '"""');
+
+  const r = perguntarGemini_(prompt, anexo) || {};
+  const linhas = [], criados = [];
+  const okData = function (s) { return /^\d{4}-\d{2}-\d{2}$/.test(String(s || '')) ? String(s) : ''; };
+  const pick = function (v, l, d) { return l.indexOf(v) >= 0 ? v : d; };
+  const brl = function (n) { return 'R$ ' + Number(n).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.'); };
+  const br = function (s) { return s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4); };
+  const agora = Date.now();
+
+  [['Despesas', r.despesas, ctx.cats], ['Receitas', r.receitas, ctx.rcats]].forEach(function (g) {
+    (Array.isArray(g[1]) ? g[1] : []).forEach(function (x) {
+      const v = typeof x.valor === 'number' ? x.valor : parseFloat(String(x.valor).replace(/\./g, '').replace(',', '.'));
+      if (!(v > 0)) return;
+      const d = {
+        data: okData(x.data) || ctx.hoje,
+        descricao: String(x.descricao || '').trim().slice(0, 120) || 'Sem descrição',
+        valor: Math.round(v * 100) / 100,
+        categoria: pick(x.categoria, g[2], 'Outros'),
+        pagamento: pick(x.pagamento, ctx.pags, 'Pix'),
+        status: x.status === 'previsto' ? 'previsto' : 'realizado',
+        criado: agora
+      };
+      criados.push({ aba: g[0], id: adicionar_(g[0], d) });
+      linhas.push((g[0] === 'Receitas' ? 'Receita' : 'Despesa') + (d.status === 'previsto' ? ' prevista' : '') + ': ' +
+        d.descricao + ' · ' + brl(d.valor) + ' · ' + d.categoria + ' · ' + d.pagamento + (d.data !== ctx.hoje ? ' · ' + br(d.data) : ''));
+    });
+  });
+
+  (Array.isArray(r.tarefas) ? r.tarefas : []).forEach(function (x) {
+    const t = String(x.titulo || '').trim().slice(0, 160);
+    if (!t) return;
+    const d = {
+      titulo: t, prazo: okData(x.prazo), hora: /^\d{2}:\d{2}$/.test(String(x.hora || '')) ? String(x.hora) : '', duracao: Math.max(0, Math.round(Number(x.duracao) || 0)),
+      periodo: pick(x.periodo, ['manha', 'tarde', 'noite'], ''),
+      prioridade: pick(x.prioridade, ['alta', 'média', 'baixa'], 'média'),
+      categoria: pick(x.categoria, ctx.tcats, 'Pessoal'), status: 'a fazer', criado: agora, concluidoEm: ''
+    };
+    criados.push({ aba: 'Tarefas', id: adicionar_('Tarefas', d) });
+    const per = { manha: 'Manhã', tarde: 'Tarde', noite: 'Noite' }[d.periodo || periodoDaHora_(d.hora)];
+    linhas.push('Tarefa (' + d.prioridade + '): ' + t + (d.prazo ? ' · ' + br(d.prazo) : '') + (d.hora ? ' às ' + d.hora : (per ? ' · ' + per : '')) + (ULTIMO_EVENTO_ ? ' · na Agenda' : ''));
+  });
+
+  const di = r.diario;
+  if (di && String(di.texto || '').trim()) {
+    const tx = String(di.texto).trim().slice(0, 4000);
+    let h = Math.round(Number(di.humor) || 0);
+    if (h < 1 || h > 5) h = 0;
+    criados.push({ aba: 'Diario', id: adicionar_('Diario', { data: ctx.hoje, hora: ctx.hora, texto: tx, humor: h }) });
+    const humores = ['Ruim', 'Fraco', 'Ok', 'Bom', 'Ótimo'];
+    linhas.push('Diário' + (h ? ' (' + humores[h - 1] + ')' : '') + ': ' + (tx.length > 90 ? tx.slice(0, 90) + '...' : tx));
+  }
+  return { linhas: linhas, criados: criados, transcricao: String(r.transcricao || texto || ''), dados: carregar_() };
+}
+
+function desfazer_(criados) {
+  (criados || []).forEach(function (c) {
+    if (c.aba === 'Recorrentes') removerRecorrente_(c.id);
+    else if (ABAS[c.aba]) remover_(c.aba, c.id);
+  });
+  return true;
+}
+
+/* ---------------- prévia (sem gravar), correção e confirmação ---------------- */
+function montarPrompt_(texto, ctx, temAudio, anteriores) {
+  let p =
+    'Você organiza o que o Robson fala para o painel pessoal dele. Hoje é ' + ctx.diaSemana + ', ' + ctx.hoje +
+    ' (formato aaaa-mm-dd). Ontem: ' + ctx.ontem + '. Amanhã: ' + ctx.amanha + '. Agora são ' + ctx.hora + '.\n' +
+    'Separe a fala em itens, registrando só o que ele realmente disse. Uma fala pode ter vários itens de tipos diferentes.\n\n' +
+    'Responda só com este JSON:\n' +
+    '{"transcricao":"texto do que ele falou",' +
+    '"despesas":[{"data":"aaaa-mm-dd","descricao":"curta","valor":45.9,"parcelas":1,"categoria":"","pagamento":"","cartao":"","conta":"","status":"realizado","repetir":""}],' +
+    '"receitas":[{"data":"aaaa-mm-dd","descricao":"curta","valor":0,"categoria":"","pagamento":"","conta":"","status":"realizado","repetir":""}],' +
+    '"contas":[{"nome":"","saldo":0}],' +
+    '"transferencias":[{"de":"conta de origem","para":"conta de destino ou vazio","valor":0,"descricao":""}],' +
+    '"tarefas":[{"titulo":"","prazo":"aaaa-mm-dd ou vazio","hora":"hh:mm ou vazio","duracao":0,"periodo":"manha|tarde|noite ou vazio","prioridade":"alta|média|baixa","categoria":"","agenda":true,"repetir":""}],' +
+    '"diario":{"texto":"","humor":0},' +
+    '"cartoes":[{"nome":"","fecha":0,"vence":0,"limite":0}],' +
+    '"metas":[{"nome":"","alvo":0,"prazo":"aaaa-mm-dd ou vazio","guardado":0}],' +
+    '"guardar":[{"meta":"id da meta","valor":0}],' +
+    '"rotina":[{"atividade":"","periodo":"manha|tarde|noite","hora":"hh:mm ou vazio","dias":"todos|uteis|fds"}],' +
+    '"limites":[{"categoria":"","valor":0}],' +
+    '"concluir":[{"id":"id da tarefa"}],' +
+    '"pagar":[{"id":"id do lançamento previsto"}],' +
+    '"duvidas":["pergunta curta"]}\n\n' +
+    'Regras:\n' +
+    '- Despesa = dinheiro que saiu ou vai sair. Categorias: ' + ctx.cats.join(', ') + '.\n' +
+    '- Receita = dinheiro que entrou ou vai entrar. Categorias: ' + ctx.rcats.join(', ') + '.\n' +
+    '- pagamento: ' + ctx.pags.join(', ') + '. Se ele não disser, use Pix (compra parcelada sem forma dita: Crédito).\n' +
+    '- Compra parcelada ("em 10 vezes", "10 parcelas de 100", "parcelei em 3x"): parcelas = número de parcelas e valor = valor de CADA parcela. Se ele disser o total, divida pelo número de parcelas (2 casas). data = dia da compra. Sem parcelamento, parcelas = 1.\n' +
+    '- status "previsto" quando ainda vai acontecer ("vou pagar", "vence dia 10", "vai entrar"); "realizado" quando já aconteceu.\n' +
+    '- data: o dia em que aconteceu ou vai acontecer; sem menção, hoje.\n' +
+    '- Valores em reais como número (ex: "mil e quinhentos" = 1500).\n' +
+    '- cartao: só em compras no Crédito, o nome do cartão entre estes: ' + ((ctx.cartoes || []).join(', ') || 'nenhum cadastrado') + '. Se ele não disser ou não bater, vazio.\n' +
+    '- repetir (despesas e receitas): "mensal" quando for conta fixa ou valor que se repete todo mês (aluguel, assinatura, mensalidade, "todo mês", salário); senão vazio. data = dia do mês em que vence ou cai.\n' +
+    '- Tarefa = algo que ele precisa fazer. Categorias: ' + ctx.tcats.join(', ') + '. Sugira a prioridade pelo peso do que ele disse. repetir: "diario", "semanal" ou "mensal" quando ele disser que se repete ("toda segunda", "todo dia", "todo dia 5"); senão vazio. Com repetição, prazo = a próxima ocorrência.\n' +
+    '- hora: se ele disser um horário, use formato 24h hh:mm ("10 da manhã" = 10:00, "3 da tarde" = 15:00, "8 e meia da noite" = 20:30) e defina periodo pelo horário (antes de 12h manha, de 12h a 18h tarde, depois noite). Se disser o horário mas não o dia, prazo = hoje se ainda não passou, senão amanhã. Sem horário, periodo só se ele disser manhã, tarde ou noite. duracao: minutos que a atividade dura, só se ele disser; senão 0. agenda: true quando tiver dia e horário, a não ser que ele diga para não colocar na agenda.\n' +
+    '- diario = relato de como foi ou está o dia, o que aconteceu, como ele se sente. Escreva em primeira pessoa, com as palavras dele, só tirando repetições e vícios de fala. humor de 1 (ruim) a 5 (ótimo) só se der para perceber, senão 0. Sem relato: "diario": null.\n' +
+    '- O Robson pode pedir qualquer coisa do painel. Entenda e preencha o tipo certo:\n' +
+    '  * cartoes: cadastrar ou atualizar cartão de crédito ("cadastra o cartão Nubank com 20 mil de limite, fecha dia 3 e vence dia 10"). fecha e vence = dias do mês (0 se ele não disser), limite em reais (0 se não disser). Cartões já cadastrados: ' + (((ctx.cartoesInfo || []).map(function (c) { return c.nome + ' (fecha ' + c.fecha + ', vence ' + c.vence + (c.limite ? ', limite ' + c.limite : '') + ')'; }).join('; ')) || 'nenhum') + '.\n' +
+    '  * metas: criar meta ou caixinha ("quero juntar 20 mil para Bali até junho"). guardado = quanto já tem, se disser.\n' +
+    '  * guardar: colocar ou tirar dinheiro de meta existente ("guardei 500 na viagem" = valor 500; "tirei 200 da reserva" = valor -200). Use o id certo destas metas: ' + (((ctx.metas || []).map(function (m) { return m.id + ' = ' + m.nome; }).join('; ')) || 'nenhuma') + '.\n' +
+    '  * rotina: bloco ou hábito diário ("todo dia academia às 7", "de segunda a sexta ler 30 minutos de manhã"). dias: todos, uteis (seg a sex) ou fds.\n' +
+    '  * limites: limite mensal de gasto por categoria de despesa ("limite de 800 em alimentação").\n' +
+    '  * concluir: marcar tarefa como feita ("já fui no dentista", "terminei o reels"). Use o id destas tarefas abertas: ' + (((ctx.tarefasAbertas || []).map(function (t) { return t.id + ' = ' + t.titulo + (t.prazo ? ' (' + t.prazo + ')' : ''); }).join('; ')) || 'nenhuma') + '.\n' +
+    '  * pagar: confirmar conta ou receita prevista que aconteceu ("paguei a internet", "caiu o salário"). Use o id destes previstos: ' + (((ctx.previstos || []).map(function (x) { return x.id + ' = ' + x.descricao + ' ' + x.valor + ' em ' + x.data; }).join('; ')) || 'nenhum') + '. Se ele confirmar algo que não está na lista, registre como despesa ou receita normal.\n' +
+    '  * contas: conta bancária ou carteira e o saldo atual dela ("minha conta do Itaú tem 5 mil", "no Nubank estou com -300"). saldo pode ser negativo. Cadastra a conta se não existir e acerta o saldo se existir. Contas já cadastradas: ' + (((ctx.contasInfo || []).map(function (c) { return c.nome + ' (saldo ' + c.saldo + ')'; }).join('; ')) || 'nenhuma') + '.\n' +
+    '  * conta (em despesas e receitas que não são no Crédito): de qual conta saiu ou em qual entrou, se ele disser ("paguei no Pix do Itaú", "caiu na conta do Nubank"). Se tiver só uma conta cadastrada e for Pix, Débito ou Transferência, use essa conta.\n' +
+    '  * transferencias: dinheiro passando de uma conta para outra ("passei 500 do Itaú pro Nubank") ou pagamento de fatura de cartão com dinheiro da conta ("paguei a fatura do Nubank com a conta do Itaú": de = Itaú, para = vazio, descricao = Fatura Nubank). Não registre isso como despesa.\n' +
+    '  * Despesa no crédito: se ele citar um cartão, use o nome em cartao (pode ser um cartão que ele está cadastrando agora). Se tiver só um cartão cadastrado e ele disser apenas "no cartão" ou "no crédito", use esse cartão.\n' +
+    '- duvidas: só se faltar algo essencial ou estiver ambíguo (ex.: valor não dito, não dá para saber se é gasto ou receita, número de parcelas confuso). Pergunta curta e direta. Nunca invente valores. Sem dúvidas: [].\n' +
+    '- Listas vazias quando não houver itens daquele tipo.\n\n';
+  if (anteriores) {
+    p += 'Você já tinha entendido estes itens (JSON):\n' + JSON.stringify(anteriores).slice(0, 12000) + '\n\n' +
+      'Agora o Robson está corrigindo ou completando. ' +
+      (temAudio ? 'A correção está no áudio anexado (português do Brasil).' : 'Correção:\n"""' + texto + '"""') +
+      '\nAplique a correção e devolva a lista COMPLETA atualizada no mesmo formato, mantendo o que ele não mudou. Respostas às dúvidas também entram aqui. Em transcricao, coloque o texto da correção.';
+  } else if (temAudio === 'arquivo') {
+    p += 'O anexo é um print ou extrato (banco, cartão de crédito, comprovante, boleto, nota fiscal ou planilha). Extraia cada transação de verdade: data, descrição curta e clara (nome do estabelecimento ou da pessoa), valor positivo, se é despesa (saída, compra, pagamento, débito) ou receita (entrada, Pix recebido, crédito em conta, salário). Ignore saldos, totais, limites, juros futuros e propagandas. Se for fatura de cartão: pagamento Crédito e cartao se reconhecer. Compra parcelada que aparece como "3/10": registre só a parcela do extrato, com parcelas 1 e descrição com (3/10). Datas sem ano: use o ano mais provável perto de hoje. Em transcricao, escreva em uma frase o que é o documento (ex.: "Extrato Nubank de 01/11 a 30/11"). Use duvidas se algo estiver ilegível.' +
+      (texto ? '\nConteúdo do arquivo:\n"""' + texto.slice(0, 30000) + '"""' : '');
+  } else {
+    p += temAudio ? 'A fala está no áudio anexado (português do Brasil).' : 'Fala:\n"""' + texto + '"""';
+  }
+  return p;
+}
+
+function normalizar_(r, ctx) {
+  r = r || {};
+  const okData = function (s) { return /^\d{4}-\d{2}-\d{2}$/.test(String(s || '')) ? String(s) : ''; };
+  const pick = function (v, l, d) { return l.indexOf(v) >= 0 ? v : d; };
+  const num = function (v) { return typeof v === 'number' ? v : parseFloat(String(v || '').replace(/\./g, '').replace(',', '.')); };
+  const cartoesNovos = (Array.isArray(r.cartoes) ? r.cartoes : []).map(function (c) {
+    const nome = String(c.nome || '').trim().slice(0, 40);
+    if (!nome) return null;
+    const d = function (v) { v = Math.round(Number(v) || 0); return v >= 1 && v <= 31 ? v : 0; };
+    return { nome: nome, fecha: d(c.fecha), vence: d(c.vence), limite: Math.max(0, Math.round((num(c.limite) || 0) * 100) / 100) };
+  }).filter(Boolean);
+  const nomesCartao = (ctx.cartoes || []).concat(cartoesNovos.map(function (c) { return c.nome; }));
+  const contasNovas = (Array.isArray(r.contas) ? r.contas : []).map(function (c) {
+    const nome = String(c.nome || '').trim().slice(0, 40); const v = num(c.saldo);
+    return nome && isFinite(v) ? { nome: nome, saldo: Math.round(v * 100) / 100 } : null;
+  }).filter(Boolean);
+  const nomesConta = (ctx.contas || []).concat(contasNovas.map(function (c) { return c.nome; }).filter(function (n) { return !(ctx.contas || []).some(function (x) { return x.toLowerCase() === n.toLowerCase(); }); }));
+  const achaConta = function (n) { n = String(n || '').trim().toLowerCase(); return n ? (nomesConta.filter(function (c) { return c.toLowerCase() === n; })[0] || nomesConta.filter(function (c) { return c.toLowerCase().indexOf(n) >= 0 || n.indexOf(c.toLowerCase()) >= 0; })[0] || '') : ''; };
+  const fin = function (arr, cats, podeParcelar) {
+    return (Array.isArray(arr) ? arr : []).map(function (x) {
+      const v = num(x.valor);
+      if (!(v > 0)) return null;
+      const p = podeParcelar ? Math.max(1, Math.min(48, Math.round(Number(x.parcelas) || 1))) : 1;
+      return {
+        data: okData(x.data) || ctx.hoje,
+        descricao: String(x.descricao || '').trim().slice(0, 120) || 'Sem descrição',
+        valor: Math.round(v * 100) / 100,
+        parcelas: p,
+        categoria: pick(x.categoria, cats, 'Outros'),
+        pagamento: pick(x.pagamento, ctx.pags, p > 1 ? 'Crédito' : 'Pix'),
+        cartao: nomesCartao.filter(function (c) { return String(c).toLowerCase() === String(x.cartao || '').trim().toLowerCase(); })[0] || '',
+        status: x.status === 'previsto' ? 'previsto' : 'realizado',
+        conta: achaConta(x.conta),
+        repetir: x.repetir === 'mensal' && p === 1 ? 'mensal' : '',
+        duplicado: !!x.duplicado
+      };
+    }).filter(Boolean);
+  };
+  const tarefas = (Array.isArray(r.tarefas) ? r.tarefas : []).map(function (x) {
+    const t = String(x.titulo || '').trim().slice(0, 160);
+    if (!t) return null;
+    const hora = /^\d{2}:\d{2}$/.test(String(x.hora || '')) ? String(x.hora) : '';
+    const prazo = okData(x.prazo);
+    return {
+      titulo: t, prazo: prazo, hora: hora,
+      duracao: Math.max(0, Math.round(Number(x.duracao) || 0)),
+      periodo: pick(x.periodo, ['manha', 'tarde', 'noite'], '') || periodoDaHora_(hora),
+      prioridade: pick(x.prioridade, ['alta', 'média', 'baixa'], 'média'),
+      categoria: pick(x.categoria, ctx.tcats, 'Pessoal'),
+      agenda: !!(prazo && hora) && x.agenda !== false,
+      repetir: pick(x.repetir, ['diario', 'semanal', 'mensal'], '')
+    };
+  }).filter(Boolean);
+  let diario = null;
+  if (r.diario && String(r.diario.texto || '').trim()) {
+    let h = Math.round(Number(r.diario.humor) || 0);
+    if (h < 1 || h > 5) h = 0;
+    diario = { texto: String(r.diario.texto).trim().slice(0, 4000), humor: h };
+  }
+  const duvidas = (Array.isArray(r.duvidas) ? r.duvidas : []).map(function (d) { return String(d || '').trim().slice(0, 200); }).filter(Boolean).slice(0, 3);
+  const despesas = fin(r.despesas, ctx.cats, true);
+  const receitas = fin(r.receitas, ctx.rcats, false);
+  despesas.forEach(function (x) {
+    if (x.cartao) x.pagamento = 'Crédito';
+    else if (x.pagamento === 'Crédito' && nomesCartao.length === 1) x.cartao = nomesCartao[0];
+  });
+  despesas.concat(receitas).forEach(function (x) {
+    if (x.pagamento === 'Crédito') x.conta = '';
+    else if (!x.conta && nomesConta.length === 1 && x.pagamento !== 'Dinheiro') x.conta = nomesConta[0];
+  });
+  const idsMeta = (ctx.metas || []).map(function (m) { return m.id; });
+  const idsTar = (ctx.tarefasAbertas || []).map(function (t) { return t.id; });
+  const idsPrev = (ctx.previstos || []).map(function (t) { return t.id; });
+  const visto = {};
+  const unico = function (id) { if (visto[id]) return false; visto[id] = 1; return true; };
+  return {
+    transcricao: String(r.transcricao || '').slice(0, 2000),
+    despesas: despesas,
+    receitas: receitas,
+    tarefas: tarefas, diario: diario, duvidas: duvidas,
+    contas: contasNovas,
+    transferencias: (Array.isArray(r.transferencias) ? r.transferencias : []).map(function (t) {
+      const v = num(t.valor); const de = achaConta(t.de); const para = achaConta(t.para);
+      return v > 0 && (de || para) && de !== para ? { de: de, para: para, valor: Math.round(v * 100) / 100, descricao: String(t.descricao || '').trim().slice(0, 80) } : null;
+    }).filter(Boolean),
+    cartoes: cartoesNovos,
+    metas: (Array.isArray(r.metas) ? r.metas : []).map(function (m) {
+      const nome = String(m.nome || '').trim().slice(0, 60); const alvo = num(m.alvo);
+      if (!nome) return null;
+      return { nome: nome, alvo: alvo > 0 ? Math.round(alvo * 100) / 100 : 0, prazo: okData(m.prazo), guardado: Math.max(0, num(m.guardado) || 0) };
+    }).filter(Boolean),
+    guardar: (Array.isArray(r.guardar) ? r.guardar : []).map(function (g) {
+      const v = num(g.valor);
+      return idsMeta.indexOf(String(g.meta)) >= 0 && v ? { meta: String(g.meta), valor: Math.round(v * 100) / 100 } : null;
+    }).filter(Boolean),
+    rotina: (Array.isArray(r.rotina) ? r.rotina : []).map(function (b) {
+      const a = String(b.atividade || '').trim().slice(0, 100); if (!a) return null;
+      const hora = /^\d{2}:\d{2}$/.test(String(b.hora || '')) ? String(b.hora) : '';
+      return { atividade: a, hora: hora, periodo: pick(b.periodo, ['manha', 'tarde', 'noite'], '') || periodoDaHora_(hora) || 'manha', dias: pick(b.dias, ['todos', 'uteis', 'fds'], 'todos') };
+    }).filter(Boolean),
+    limites: (Array.isArray(r.limites) ? r.limites : []).map(function (l) {
+      const v = num(l.valor); return ctx.cats.indexOf(l.categoria) >= 0 && v > 0 ? { categoria: l.categoria, valor: Math.round(v * 100) / 100 } : null;
+    }).filter(Boolean),
+    concluir: (Array.isArray(r.concluir) ? r.concluir : []).map(function (c) { return idsTar.indexOf(String(c.id)) >= 0 && unico('t' + c.id) ? { id: String(c.id) } : null; }).filter(Boolean),
+    pagar: (Array.isArray(r.pagar) ? r.pagar : []).map(function (c) { return idsPrev.indexOf(String(c.id)) >= 0 && unico('p' + c.id) ? { id: String(c.id) } : null; }).filter(Boolean)
+  };
+}
+
+function interpretar_(texto, ctx, anteriores) {
+  texto = String(texto || '').trim().slice(0, 6000);
+  if (!texto) return normalizar_({}, ctx);
+  const r = normalizar_(perguntarGemini_(montarPrompt_(texto, ctx, false, anteriores || null), null), ctx);
+  if (!r.transcricao) r.transcricao = texto;
+  return r;
+}
+
+function interpretarAudio_(b64, mime, ctx, anteriores) {
+  if (!b64) return normalizar_({}, ctx);
+  const anexo = { mime: String(mime || 'audio/mp4').split(';')[0], data: String(b64) };
+  return normalizar_(perguntarGemini_(montarPrompt_('', ctx, true, anteriores || null), anexo), ctx);
+}
+
+function somarMeses_(s, n) {
+  const p = String(s).split('-').map(Number);
+  const d = new Date(p[0], p[1] - 1 + n, 1);
+  const dim = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(Math.min(p[2], dim)).padStart(2, '0');
+}
+
+function salvarItens_(it, ctx) {
+  it = normalizar_(it, ctx);
+  const linhas = [], criados = [];
+  const brl = function (n) { return 'R$ ' + Number(n).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.'); };
+  const br = function (s) { return s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4); };
+  const agora = Date.now();
+  [['Despesas', it.despesas], ['Receitas', it.receitas]].forEach(function (g) {
+    g[1].forEach(function (x) {
+      const tipo = g[0] === 'Receitas' ? 'Receita' : 'Despesa';
+      if (x.parcelas > 1) {
+        for (let i = 0; i < x.parcelas; i++) {
+          criados.push({ aba: g[0], id: adicionar_(g[0], {
+            data: somarMeses_(x.data, i), descricao: x.descricao + ' (' + (i + 1) + '/' + x.parcelas + ')', valor: x.valor,
+            categoria: x.categoria, pagamento: x.pagamento, cartao: x.cartao, conta: x.conta, status: i === 0 ? x.status : 'previsto', criado: agora
+          }) });
+        }
+        linhas.push(tipo + ' parcelada: ' + x.descricao + ' · ' + x.parcelas + 'x de ' + brl(x.valor) + ' (total ' + brl(x.valor * x.parcelas) + ') · ' + x.categoria + ' · 1ª em ' + br(x.data));
+      } else {
+        let rid = '';
+        if (x.repetir === 'mensal') {
+          rid = adicionar_('Recorrentes', { tipo: g[0], titulo: x.descricao, valor: x.valor, categoria: x.categoria, pagamento: x.pagamento, cartao: x.cartao, freq: 'mensal', dia: String(Number(x.data.slice(8, 10))), inicio: x.data.slice(0, 7) + '-01', ativo: 'sim', criado: agora });
+          criados.push({ aba: 'Recorrentes', id: rid });
+        }
+        criados.push({ aba: g[0], id: adicionar_(g[0], {
+          data: x.data, descricao: x.descricao, valor: x.valor, categoria: x.categoria, pagamento: x.pagamento, cartao: x.cartao, conta: x.conta, status: x.status, criado: agora, recorrente: rid
+        }) });
+        linhas.push(tipo + (x.status === 'previsto' ? ' prevista' : '') + ': ' + x.descricao + ' · ' + brl(x.valor) + ' · ' + x.categoria + ' · ' + x.pagamento + (x.cartao ? ' ' + x.cartao : '') + (x.conta ? ' · ' + x.conta : '') + (x.data !== ctx.hoje ? ' · ' + br(x.data) : '') + (rid ? ' · todo mês' : ''));
+        if (rid) gerarRecorrentes_(true);
+      }
+    });
+  });
+  it.tarefas.forEach(function (x) {
+    let rid = '';
+    if (x.repetir) {
+      const ini = x.prazo || ctx.hoje;
+      rid = adicionar_('Recorrentes', { tipo: 'Tarefas', titulo: x.titulo, categoria: x.categoria, freq: x.repetir, dia: String(Number(ini.slice(8, 10))), semana: String(diaSemana_(ini)), hora: x.hora, periodo: x.periodo, prioridade: x.prioridade, inicio: ini, ativo: 'sim', criado: agora });
+      criados.push({ aba: 'Recorrentes', id: rid });
+      if (!x.prazo) x.prazo = ini;
+    }
+    criados.push({ aba: 'Tarefas', id: adicionar_('Tarefas', {
+      titulo: x.titulo, prazo: x.prazo, hora: x.hora, duracao: x.duracao, periodo: x.periodo, prioridade: x.prioridade,
+      categoria: x.categoria, status: 'a fazer', criado: agora, concluidoEm: '', agenda: x.agenda, recorrente: rid
+    }) });
+    if (rid) gerarRecorrentes_(true);
+    const per = { manha: 'Manhã', tarde: 'Tarde', noite: 'Noite' }[x.periodo];
+    linhas.push('Tarefa (' + x.prioridade + '): ' + x.titulo + (x.prazo ? ' · ' + br(x.prazo) : '') + (x.hora ? ' às ' + x.hora : (per ? ' · ' + per : '')) + (ULTIMO_EVENTO_ ? ' · na Agenda' : '') + (rid ? ' · repete ' + { diario: 'todo dia', semanal: 'toda semana', mensal: 'todo mês' }[x.repetir] : ''));
+  });
+  if (it.diario) {
+    criados.push({ aba: 'Diario', id: adicionar_('Diario', { data: ctx.hoje, hora: ctx.hora, texto: it.diario.texto, humor: it.diario.humor }) });
+    const humores = ['Ruim', 'Fraco', 'Ok', 'Bom', 'Ótimo'];
+    const tx = it.diario.texto;
+    linhas.push('Diário' + (it.diario.humor ? ' (' + humores[it.diario.humor - 1] + ')' : '') + ': ' + (tx.length > 90 ? tx.slice(0, 90) + '...' : tx));
+  }
+  // contas bancárias: saldo informado vale a partir de agora (base + movimentos depois deste momento)
+  if (it.contas.length || it.transferencias.length) {
+    const cfg = lerConfig_();
+    const lista = Array.isArray(cfg.contas) ? cfg.contas.slice() : [];
+    const acha = function (n) { return lista.findIndex(function (x) { return String(x.nome).toLowerCase() === String(n).toLowerCase(); }); };
+    it.contas.forEach(function (c) {
+      const i = acha(c.nome);
+      const nova = { nome: i >= 0 ? lista[i].nome : c.nome, saldo: c.saldo, data: ctx.hoje, desde: agora };
+      if (i >= 0) lista[i] = Object.assign({}, lista[i], nova); else lista.push(nova);
+      linhas.push('Conta ' + (i >= 0 ? 'atualizada' : 'cadastrada') + ': ' + nova.nome + ' · saldo ' + brl(c.saldo));
+    });
+    it.transferencias.forEach(function (t) {
+      const a = t.de ? acha(t.de) : -1, b = t.para ? acha(t.para) : -1;
+      if (a >= 0) lista[a] = Object.assign({}, lista[a], { saldo: Math.round((Number(lista[a].saldo) - t.valor) * 100) / 100 });
+      if (b >= 0) lista[b] = Object.assign({}, lista[b], { saldo: Math.round((Number(lista[b].saldo) + t.valor) * 100) / 100 });
+      linhas.push('Transferência: ' + brl(t.valor) + (t.de ? ' de ' + t.de : '') + (t.para ? ' para ' + t.para : '') + (t.descricao ? ' · ' + t.descricao : ''));
+    });
+    salvarConfig_('contas', lista);
+  }
+  // cartões (antes não importa a ordem: as despesas guardam só o nome)
+  if (it.cartoes.length) {
+    const cfg = lerConfig_();
+    const lista = Array.isArray(cfg.cartoes) ? cfg.cartoes.slice() : [];
+    it.cartoes.forEach(function (c) {
+      const i = lista.findIndex(function (x) { return String(x.nome).toLowerCase() === c.nome.toLowerCase(); });
+      const novo = i >= 0 ? Object.assign({}, lista[i]) : { nome: c.nome };
+      if (c.fecha) novo.fecha = c.fecha;
+      if (c.vence) novo.vence = c.vence;
+      if (c.limite) novo.limite = c.limite;
+      if (i >= 0) lista[i] = novo; else lista.push(novo);
+      linhas.push('Cartão ' + (i >= 0 ? 'atualizado' : 'cadastrado') + ': ' + novo.nome + (novo.fecha ? ' · fecha dia ' + novo.fecha : '') + (novo.vence ? ' · vence dia ' + novo.vence : '') + (novo.limite ? ' · limite ' + brl(novo.limite) : ''));
+    });
+    salvarConfig_('cartoes', lista);
+  }
+  it.metas.forEach(function (m) {
+    criados.push({ aba: 'Metas', id: adicionar_('Metas', { nome: m.nome, alvo: m.alvo, guardado: m.guardado, prazo: m.prazo, criado: agora }) });
+    linhas.push('Meta criada: ' + m.nome + (m.alvo ? ' · ' + brl(m.alvo) : '') + (m.prazo ? ' até ' + br(m.prazo) : ''));
+  });
+  if (it.guardar.length) {
+    const metas = lerAba_('Metas');
+    it.guardar.forEach(function (g) {
+      const m = metas.filter(function (x) { return x.id === g.meta; })[0];
+      if (!m) return;
+      const novo = Math.max(0, Math.round((Number(m.guardado) + g.valor) * 100) / 100);
+      atualizar_('Metas', m.id, { guardado: novo });
+      m.guardado = novo;
+      linhas.push((g.valor > 0 ? 'Guardado ' : 'Retirado ') + brl(Math.abs(g.valor)) + ' em ' + m.nome + ' · total ' + brl(novo));
+    });
+  }
+  it.rotina.forEach(function (b) {
+    criados.push({ aba: 'Rotina', id: adicionar_('Rotina', { periodo: b.periodo, hora: b.hora, atividade: b.atividade, dias: b.dias }) });
+    linhas.push('Rotina: ' + b.atividade + (b.hora ? ' às ' + b.hora : '') + ' · ' + { todos: 'todo dia', uteis: 'seg a sex', fds: 'fim de semana' }[b.dias]);
+  });
+  if (it.limites.length) {
+    const cfg = lerConfig_();
+    const lim = Object.assign({}, cfg.limites || {});
+    it.limites.forEach(function (l) { lim[l.categoria] = l.valor; linhas.push('Limite mensal: ' + l.categoria + ' · ' + brl(l.valor)); });
+    salvarConfig_('limites', lim);
+  }
+  if (it.concluir.length) {
+    const tar = lerAba_('Tarefas');
+    it.concluir.forEach(function (c) {
+      const t = tar.filter(function (x) { return x.id === c.id; })[0];
+      if (!t) return;
+      atualizar_('Tarefas', t.id, { status: 'feito', concluidoEm: ctx.hoje });
+      linhas.push('Concluída: ' + t.titulo);
+    });
+  }
+  if (it.pagar.length) {
+    const tudo = lerAba_('Despesas').map(function (x) { x.aba = 'Despesas'; return x; }).concat(lerAba_('Receitas').map(function (x) { x.aba = 'Receitas'; return x; }));
+    it.pagar.forEach(function (c) {
+      const x = tudo.filter(function (y) { return y.id === c.id; })[0];
+      if (!x) return;
+      atualizar_(x.aba, x.id, { status: 'realizado' });
+      linhas.push((x.aba === 'Receitas' ? 'Recebido: ' : 'Pago: ') + x.descricao + ' · ' + brl(x.valor));
+    });
+  }
+  return { linhas: linhas, criados: criados, dados: carregar_() };
+}
+
+function lerConfig_() {
+  const cfg = {};
+  lerAba_('Config').forEach(function (r) { try { cfg[r.chave] = JSON.parse(r.json); } catch (e) {} });
+  return cfg;
+}
+
+/* ---------------- importar print ou extrato ---------------- */
+function interpretarArquivo_(conteudo, mime, ctx, nome, anteriores) {
+  mime = String(mime || '').split(';')[0].toLowerCase();
+  nome = String(nome || '');
+  let r;
+  if (/^text\/|csv|ofx|xml|json/.test(mime) || /\.(csv|ofx|txt|qif)$/i.test(nome)) {
+    r = perguntarGemini_(montarPrompt_(String(conteudo || ''), ctx, 'arquivo', anteriores || null), null);
+  } else {
+    if (!/^image\/|application\/pdf/.test(mime)) throw new Error('TIPO_ARQUIVO');
+    r = perguntarGemini_(montarPrompt_('', ctx, 'arquivo', anteriores || null), { mime: mime, data: String(conteudo || '') });
+  }
+  const out = normalizar_(r, ctx);
+  // marca o que parece já registrado (mesma data e mesmo valor)
+  const marca = function (lista, aba) {
+    const ex = lerAba_(aba);
+    lista.forEach(function (x) {
+      x.duplicado = ex.some(function (e) { return e.data === x.data && Math.abs(Number(e.valor) - x.valor) < 0.01; });
+    });
+  };
+  marca(out.despesas, 'Despesas');
+  marca(out.receitas, 'Receitas');
+  out.arquivo = true;
+  return out;
+}
+
+/* ---------------- recorrentes: contas fixas e tarefas que repetem ---------------- */
+function diaSemana_(s) { const p = String(s).split('-').map(Number); return new Date(p[0], p[1] - 1, p[2]).getDay(); }
+function hojeIso_() { return Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyy-MM-dd'); }
+function somarDias_(s, n) { const p = String(s).split('-').map(Number); const d = new Date(p[0], p[1] - 1, p[2] + n, 12); return Utilities.formatDate(d, 'America/Sao_Paulo', 'yyyy-MM-dd'); }
+
+function gerarRecorrentes_(forcar) {
+  const props = PropertiesService.getScriptProperties();
+  const hoje = hojeIso_();
+  if (!forcar && props.getProperty('REC_DIA') === hoje) return 0;
+  const regras = lerAba_('Recorrentes').filter(function (r) { return r.ativo !== 'nao'; });
+  let n = 0;
+  if (regras.length) {
+    const ex = { Despesas: lerAba_('Despesas'), Receitas: lerAba_('Receitas'), Tarefas: lerAba_('Tarefas') };
+    const mes = hoje.slice(0, 7);
+    regras.forEach(function (r) {
+      if (r.tipo === 'Despesas' || r.tipo === 'Receitas') {
+        [0, 1].forEach(function (k) {
+          const m = somarMeses_(mes + '-01', k).slice(0, 7);
+          const dim = new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0).getDate();
+          const data = m + '-' + String(Math.min(Math.max(1, Number(r.dia) || 1), dim)).padStart(2, '0');
+          if (r.inicio && data < r.inicio) return;
+          if (ex[r.tipo].some(function (e) { return e.recorrente === r.id && String(e.data).slice(0, 7) === m; })) return;
+          adicionar_(r.tipo, { data: data, descricao: r.titulo, valor: r.valor, categoria: r.categoria, pagamento: r.pagamento, cartao: r.cartao, status: 'previsto', criado: Date.now(), recorrente: r.id });
+          n++;
+        });
+      } else if (r.tipo === 'Tarefas') {
+        for (let i = 0; i < 7; i++) {
+          const d = somarDias_(hoje, i);
+          if (r.inicio && d < r.inicio) continue;
+          const ok = r.freq === 'diario' || (r.freq === 'semanal' && String(diaSemana_(d)) === String(r.semana)) || (r.freq === 'mensal' && Number(d.slice(8, 10)) === Number(r.dia));
+          if (!ok) continue;
+          if (ex.Tarefas.some(function (e) { return e.recorrente === r.id && e.prazo === d; })) continue;
+          adicionar_('Tarefas', { titulo: r.titulo, prazo: d, hora: r.hora, periodo: r.periodo, prioridade: r.prioridade || 'média', categoria: r.categoria || 'Pessoal', status: 'a fazer', criado: Date.now(), concluidoEm: '', agenda: false, recorrente: r.id });
+          n++;
+        }
+      }
+    });
+  }
+  props.setProperty('REC_DIA', hoje);
+  return n;
+}
+
+function salvarRecorrente_(o) {
+  o = o || {};
+  const tipo = ['Despesas', 'Receitas', 'Tarefas'].indexOf(o.tipo) >= 0 ? o.tipo : 'Despesas';
+  const d = {
+    tipo: tipo, titulo: String(o.titulo || '').trim().slice(0, 120) || 'Sem nome', valor: Number(o.valor) || 0,
+    categoria: String(o.categoria || ''), pagamento: String(o.pagamento || ''), cartao: String(o.cartao || ''),
+    freq: ['diario', 'semanal', 'mensal'].indexOf(o.freq) >= 0 ? o.freq : 'mensal', dia: String(o.dia || ''), semana: String(o.semana || ''),
+    hora: String(o.hora || ''), periodo: String(o.periodo || ''), prioridade: String(o.prioridade || 'média'),
+    inicio: String(o.inicio || hojeIso_()), ativo: 'sim', criado: Date.now()
+  };
+  if (o.id && acharLinha_(planilha_().getSheetByName('Recorrentes'), o.id) > 0) { atualizar_('Recorrentes', o.id, d); }
+  else { o.id = adicionar_('Recorrentes', d); }
+  gerarRecorrentes_(true);
+  return carregar_();
+}
+
+function removerRecorrente_(id) {
+  const hoje = hojeIso_();
+  ['Despesas', 'Receitas'].forEach(function (aba) {
+    lerAba_(aba).filter(function (e) { return e.recorrente === id && e.status === 'previsto' && e.data >= hoje; })
+      .forEach(function (e) { remover_(aba, e.id); });
+  });
+  lerAba_('Tarefas').filter(function (e) { return e.recorrente === id && e.status !== 'feito' && e.prazo >= hoje; })
+    .forEach(function (e) { remover_('Tarefas', e.id); });
+  remover_('Recorrentes', id);
+  return carregar_();
+}
+
+/* ---------------- fechar o dia e metas ---------------- */
+function moverTarefas_(ids, prazo) {
+  (ids || []).forEach(function (id) { atualizar_('Tarefas', id, { prazo: prazo }); });
+  return carregar_();
+}
+
+function guardarMeta_(id, valor) {
+  const m = lerAba_('Metas').filter(function (x) { return x.id === id; })[0];
+  if (!m) return carregar_();
+  atualizar_('Metas', id, { guardado: Math.max(0, Math.round((Number(m.guardado) + Number(valor)) * 100) / 100) });
+  return carregar_();
+}
+
+/* ---------------- resumo diário por e-mail ---------------- */
+/** Rode uma vez no editor para receber o resumo todo dia às 7h. */
+function ativarResumoDiario() {
+  desativarResumoDiario();
+  ScriptApp.newTrigger('resumoDiario').timeBased().atHour(7).everyDays(1).inTimezone('America/Sao_Paulo').create();
+  PropertiesService.getScriptProperties().setProperty('RESUMO_ATIVO', '1');
+  return 'Resumo diário ativado (7h).';
+}
+
+function desativarResumoDiario() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'resumoDiario') ScriptApp.deleteTrigger(t); });
+  PropertiesService.getScriptProperties().deleteProperty('RESUMO_ATIVO');
+  return 'Resumo diário desativado.';
+}
+
+function resumoDiario() {
+  gerarRecorrentes_(true);
+  const hoje = hojeIso_(), ontem = somarDias_(hoje, -1), sete = somarDias_(hoje, 7);
+  const brl = function (n) { return 'R$ ' + Number(n).toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.'); };
+  const br = function (s) { return s.slice(8, 10) + '/' + s.slice(5, 7); };
+  const esc = function (t) { return String(t).replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); };
+  const tar = lerAba_('Tarefas'), desp = lerAba_('Despesas'), rec = lerAba_('Receitas');
+  const deHoje = tar.filter(function (t) { return t.status !== 'feito' && t.prazo && t.prazo <= hoje; })
+    .sort(function (a, b) { return (a.prazo + (a.hora || '99')).localeCompare(b.prazo + (b.hora || '99')); });
+  const contas = desp.concat(rec.map(function (r) { r.rec = true; return r; })).filter(function (x) { return x.status === 'previsto' && x.data <= sete; })
+    .sort(function (a, b) { return a.data.localeCompare(b.data); });
+  const gOntem = desp.filter(function (d) { return d.data === ontem && d.status !== 'previsto'; });
+  const mes = hoje.slice(0, 7);
+  const gMes = desp.filter(function (d) { return String(d.data).slice(0, 7) === mes && d.status !== 'previsto'; }).reduce(function (s, d) { return s + Number(d.valor); }, 0);
+  const li = function (t) { return '<li style="margin:4px 0">' + t + '</li>'; };
+  let h = '<div style="font-family:Arial,sans-serif;font-size:15px;color:#222;max-width:560px">' +
+    '<h2 style="margin:0 0 4px">Bom dia, Robson</h2><div style="color:#777">' + br(hoje) + '</div>';
+  h += '<h3>Para hoje</h3>' + (deHoje.length ? '<ul>' + deHoje.slice(0, 12).map(function (t) {
+    return li((t.hora ? '<b>' + esc(t.hora) + '</b> ' : '') + esc(t.titulo) + (t.prazo < hoje ? ' <span style="color:#c33">(atrasada desde ' + br(t.prazo) + ')</span>' : ''));
+  }).join('') + '</ul>' : '<p>Nada marcado.</p>');
+  h += '<h3>Contas dos próximos 7 dias</h3>' + (contas.length ? '<ul>' + contas.slice(0, 12).map(function (x) {
+    return li(br(x.data) + ' · ' + esc(x.descricao) + ' · <b>' + brl(x.valor) + '</b>' + (x.rec ? ' (a receber)' : '') + (x.data < hoje ? ' <span style="color:#c33">atrasada</span>' : ''));
+  }).join('') + '</ul>' : '<p>Nada a vencer.</p>');
+  h += '<h3>Gastos</h3><p>Ontem: <b>' + brl(gOntem.reduce(function (s, d) { return s + Number(d.valor); }, 0)) + '</b>' +
+    (gOntem.length ? ' (' + gOntem.slice(0, 5).map(function (d) { return esc(d.descricao); }).join(', ') + ')' : '') +
+    '<br>No mês: <b>' + brl(gMes) + '</b></p>';
+  h += '<p><a href="' + PAGINA + '" style="color:#d6456a">Abrir o painel</a></p></div>';
+  MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), subject: 'Seu dia: ' + br(hoje) + (deHoje.length ? ' · ' + deHoje.length + ' tarefas' : '') + (contas.length ? ' · ' + contas.length + ' contas' : ''), htmlBody: h });
+}
