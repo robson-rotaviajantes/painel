@@ -303,7 +303,7 @@ const MOODS=['Ruim','Fraco','Ok','Bom','Ótimo'];
 const PERS=[['manha','Manhã','até 12h'],['tarde','Tarde','12h às 18h'],['noite','Noite','depois das 18h']];
 const PERN={manha:'Manhã',tarde:'Tarde',noite:'Noite'};
 const NOWPER=NOW.getHours()<12?'manha':NOW.getHours()<18?'tarde':'noite';
-const S={desp:[],rec:[],tar:[],diario:[],rot:[],rotDia:[],cfg:{},temChave:false,mes:TODAY.slice(0,7),filtro:'hoje',limDraft:null};
+const S={desp:[],rec:[],tar:[],diario:[],rot:[],rotDia:[],cfg:{},temChave:true,mes:TODAY.slice(0,7),filtro:'hoje',limDraft:null};
 
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),2600)};
 const note=t=>{const e=$('#note');e.textContent=t;e.style.display=t?'block':'none'};
@@ -566,7 +566,7 @@ if(!CAN_REC)$('#gmic2').classList.add('hide');else $('#gmic2').classList.remove(
 $('#gfab').classList.remove('hide');$('#gkb').classList.remove('hide');micUI();
 
 /* ---------- atualização automática ---------- */
-const BUILD='2026-12-02-3';
+const BUILD='2026-12-02-4';
 async function checarVersao(){if(/teste\.html$/.test(location.pathname))return;try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=await r.json();
 if(v&&v.build&&v.build!==BUILD&&!listening&&!busy){let tent={};try{tent=JSON.parse(sessionStorage.getItem('painel_upd')||'{}')}catch(e){}if(tent[v.build])return;tent[v.build]=1;try{sessionStorage.setItem('painel_upd',JSON.stringify(tent))}catch(e){}toast('Atualizando o painel...');setTimeout(()=>location.replace(location.pathname+'?v='+encodeURIComponent(v.build)),400)}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checarVersao()});
