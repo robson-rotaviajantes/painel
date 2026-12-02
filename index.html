@@ -105,12 +105,18 @@ th:first-child,td:first-child{text-align:left}
 tr.tot td{font-weight:600;border-bottom:0}
 .scroll{overflow-x:auto}
 #note{display:none;background:var(--card2);border:1px solid var(--warn);color:var(--warn);padding:10px 14px;border-radius:12px;margin-bottom:14px;font-size:14px}
-#gfab{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:20px;z-index:8;height:56px;border-radius:99px;padding:0 22px;background:var(--rose);color:#2a0f18;border-color:var(--rose);font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.45);display:inline-flex;gap:8px;align-items:center}
+#fabs{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:calc(20px + env(safe-area-inset-bottom));z-index:8;display:flex;gap:10px;align-items:center}
+#gkb{width:50px;height:50px;padding:0;border-radius:99px;display:grid;place-items:center;background:var(--card2);box-shadow:0 8px 24px rgba(0,0,0,.45)}
+#recbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom));z-index:9;background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:99px;font-weight:600;font-size:15px;display:flex;gap:10px;align-items:center;white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+#recbar .dot{width:10px;height:10px;border-radius:50%;background:#e5484d;animation:blink 1s infinite}
+#recbar.proc .dot{background:var(--dusk);animation:blink .6s infinite}
+@keyframes blink{50%{opacity:.2}}
+#gfab{height:60px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none;transition:transform .15s;border-radius:99px;padding:0 22px;background:var(--rose);color:#2a0f18;border-color:var(--rose);font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.45);display:inline-flex;gap:8px;align-items:center}
 #gfab svg{width:20px;height:20px}
-#gfab.live{animation:pulse 1.4s infinite}
+#gfab.live{animation:pulse 1.4s infinite;transform:scale(1.1);background:#e5484d;border-color:#e5484d;color:#fff}
 #gsheet{position:fixed;right:16px;bottom:88px;z-index:8;width:min(460px,calc(100vw - 32px));max-height:calc(100vh - 120px);overflow:auto;background:var(--card2);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 16px 40px rgba(0,0,0,.5)}
 #gres{list-style:none;margin:8px 0 0;padding:0}#gres li{padding:8px 0;border-top:1px solid var(--line);font-size:15px}#gres li:first-child{border-top:0}
-#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}
+#toast{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}
 #toast.show{opacity:1}
 .hide{display:none!important}
 .stat{display:flex;gap:18px;flex-wrap:wrap;margin-top:14px}
@@ -252,7 +258,8 @@ tr.tot td{font-weight:600;border-bottom:0}
   <div class="grid g3" id="r-cols"></div>
 </section>
 </div>
-<button id="gfab" class="hide" aria-label="Falar ou anotar"></button>
+<div id="recbar" class="hide" role="status"><span class="dot"></span><span id="rectxt"></span></div>
+<div id="fabs"><button id="gkb" class="hide" aria-label="Digitar"></button><button id="gfab" class="hide" aria-label="Segure para falar"></button></div>
 <div id="gsheet" class="hide" role="dialog" aria-label="Falar ou anotar">
   <div class="row between"><h2 style="margin:0">Fale o que quiser</h2><button class="ghost x" id="gclose" aria-label="Fechar">✕</button></div>
   <div id="gkey" class="hide">
@@ -325,9 +332,9 @@ const j=await r.json();
 if(j.erro){if(j.erro==='ACESSO_NEGADO'){TOKEN='';LS('painel_acesso',null);showConnect('Este aparelho não está conectado. Abra o link do e-mail "Painel do Robson: seu link de acesso" ou cole o link aqui.')}throw new Error(j.erro)}
 return j.ok};
 let loading=null,loaded=false;
-async function load(){try{const d=await api('carregar');
-S.desp=d.desp;S.rec=d.rec;S.tar=d.tar;S.diario=d.diario;S.rot=d.rot;S.rotDia=d.rotDia.filter(r=>r.data===TODAY).map(r=>r.bloco);
-S.cfg=d.cfg||{};S.temChave=d.temChave;note('');render();loaded=true;if(!$('#gsheet').classList.contains('hide')&&!listening)keyUI()}catch(e){const m=String(e&&e.message||e);if(/SEM_ACESSO|ACESSO_NEGADO/.test(m))showConnect();else note('Não consegui carregar seus dados. Verifique a internet e abra de novo.')}}
+function aplicar(d,doCache){S.desp=d.desp;S.rec=d.rec;S.tar=d.tar;S.diario=d.diario;S.rot=d.rot;S.rotDia=d.rotDia.filter(r=>r.data===TODAY).map(r=>r.bloco);
+S.cfg=d.cfg||{};S.temChave=d.temChave;note('');render();loaded=true;if(!doCache)LS('painel_cache',JSON.stringify(d))}
+async function load(){try{aplicar(await api('carregar'))}catch(e){const m=String(e&&e.message||e);if(/SEM_ACESSO|ACESSO_NEGADO/.test(m))showConnect();else if(!loaded)note('Não consegui carregar seus dados. Verifique a internet e abra de novo.')}}
 async function run(fn,...a){try{const r=await api(fn,...a);await load();return r}catch(e){toast('Não consegui salvar. Tente de novo.');return null}}
 const saveCfg=(k,v)=>run('salvarConfig',k,v);
 
@@ -490,60 +497,76 @@ if(await run('adicionar','Rotina',{periodo:$('#r-per').value,hora:$('#r-hora').v
 $('#f-dtype').onsubmit=async ev=>{ev.preventDefault();const t=$('#dtype').value.trim();if(!t)return;$('#dtype').value='';
 if(await run('adicionar','Diario',{data:TODAY,hora:hhmm(),texto:t,humor:0}))toast('Registrado no diário')};
 
-/* ---------- botão Falar: ouve, organiza e registra ---------- */
+/* ---------- botão Falar: segure para falar (ou toque para começar e toque para enviar) ---------- */
 const MIC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+const KBD='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" width="20" height="20"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/></svg>';
 const CAN_REC=!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder);
-let mr=null,chunks=[],listening=false,busy=false,undo=null,stream=null,t0=0,timer=null,cancel=false;
-const KB_HINT='Se o microfone não funcionar, toque na caixa abaixo e use o microfone do teclado. Depois toque em "Organizar e registrar".';
-function micUI(){$('#gfab').innerHTML=MIC+(listening?'Parar':'Falar');$('#gfab').classList.toggle('live',listening);
+let mr=null,chunks=[],listening=false,busy=false,undo=null,stream=null,t0=0,timer=null,cancel=false,starting=false,wantStop=false,pressT=0,tapMode=false,idleT=null;
+const KB_HINT='Se o microfone não funcionar, use o microfone do teclado nesta caixa e toque em "Organizar e registrar".';
+function bar(txt,proc){const b=$('#recbar');if(!txt){b.classList.add('hide');return}$('#rectxt').textContent=txt;b.classList.toggle('proc',!!proc);b.classList.remove('hide')}
+function micUI(){$('#gfab').innerHTML=MIC+(listening?(tapMode?'Enviar':'Solte'):'Falar');$('#gfab').classList.toggle('live',listening);
 $('#gmic2').innerHTML=MIC+(listening?'Parar':'Gravar de novo');$('#gmic2').classList.toggle('live',listening)}
-function kb(msg){$('#glive').textContent=msg||KB_HINT;$('#gtext').focus()}
-async function startRec(){if(busy)return;if(!CAN_REC){kb('Este navegador não grava áudio. '+KB_HINT);return}
-$('#glive').textContent='Pedindo o microfone...';
-try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){kb((e&&e.name==='NotAllowedError'?'O microfone foi bloqueado. No iPhone: Ajustes > Apps > Safari > Microfone > Permitir. ':'Não consegui acessar o microfone. ')+KB_HINT);return}
+function abrir(){$('#gsheet').classList.remove('hide');keyUI()}
+function kb(msg){abrir();bar('');$('#glive').textContent=msg||KB_HINT;$('#gtext').focus()}
+function soltarMic(){clearTimeout(idleT);if(stream){try{stream.getTracks().forEach(t=>t.stop())}catch(e){}stream=null}}
+async function pegarMic(){if(stream&&stream.getTracks().some(t=>t.readyState==='live'))return stream;
+stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,channelCount:1}});return stream}
+async function startRec(){if(busy||listening||starting)return;if(!CAN_REC){kb('Este navegador não grava áudio. '+KB_HINT);return}
+starting=true;wantStop=false;cancel=false;clearTimeout(idleT);bar('Abrindo o microfone...');
+try{await pegarMic()}catch(e){starting=false;kb((e&&e.name==='NotAllowedError'?'O microfone foi bloqueado. No iPhone: Ajustes > Apps > Safari > Microfone > Permitir. ':'Não consegui acessar o microfone. ')+KB_HINT);return}
+if(wantStop&&!tapMode){starting=false;bar('');toast('Segure o botão enquanto fala.');idleT=setTimeout(soltarMic,60000);return}
 const pref=['audio/mp4','audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus'];
 const mime=pref.find(t=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||'';
-chunks=[];cancel=false;try{mr=new MediaRecorder(stream,mime?{mimeType:mime}:undefined)}catch(e){mr=new MediaRecorder(stream)}
+chunks=[];try{mr=new MediaRecorder(stream,mime?{mimeType:mime,audioBitsPerSecond:32000}:{audioBitsPerSecond:32000})}catch(e){mr=new MediaRecorder(stream)}
 mr.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
-mr.onstop=()=>{try{stream.getTracks().forEach(t=>t.stop())}catch(e){}clearInterval(timer);listening=false;micUI();
- if(cancel){$('#glive').textContent='';return}
+mr.onstop=()=>{clearInterval(timer);const dur=Date.now()-t0;listening=false;tapMode=false;micUI();idleT=setTimeout(soltarMic,60000);
+ if(cancel){bar('');return}
  const type=(mr.mimeType||mime||'audio/mp4');const blob=new Blob(chunks,{type});
- if(blob.size<1500){$('#glive').textContent='Não captei áudio. Tente de novo, falando perto do celular.';return}
+ if(blob.size<1200||dur<700){bar('');toast('Muito curto. Segure o botão enquanto fala.');return}
  organizeAudio(blob,type)};
-mr.start(1000);listening=true;t0=Date.now();micUI();
-const tick=()=>{const s=Math.round((Date.now()-t0)/1000);$('#glive').textContent='Gravando '+Math.floor(s/60)+':'+pad(s%60)+'. Toque em Parar quando terminar.';if(s>=300)stopRec()};
-tick();timer=setInterval(tick,500)}
-function stopRec(){try{if(mr&&mr.state!=='inactive')mr.stop()}catch(e){}}
-function toggle(){if(listening)stopRec();else startRec()}
-$('#gfab').onclick=()=>{if(!loaded){toast('Carregando seus dados, toque de novo em um instante');return}$('#gsheet').classList.remove('hide');keyUI();if(S.temChave)toggle();else $('#gkeyin').focus()};
-$('#gmic2').onclick=toggle;
-$('#gclose').onclick=()=>{if(listening){cancel=true;stopRec()}$('#gsheet').classList.add('hide')};
+mr.start(250);listening=true;starting=false;t0=Date.now();micUI();
+try{navigator.vibrate&&navigator.vibrate(15)}catch(e){}
+const tick=()=>{const s=Math.floor((Date.now()-t0)/1000);bar('Gravando '+Math.floor(s/60)+':'+pad(s%60)+(tapMode?' · toque em Enviar':' · solte para enviar'));if(s>=300)stopRec()};
+tick();timer=setInterval(tick,250);
+if(wantStop&&!tapMode)stopRec()}
+function stopRec(){if(starting){wantStop=true;return}try{if(mr&&mr.state!=='inactive')mr.stop()}catch(e){}}
+const fab=$('#gfab');
+fab.addEventListener('pointerdown',e=>{e.preventDefault();if(listening&&tapMode){stopRec();return}pressT=Date.now();tapMode=false;startRec()});
+const soltou=()=>{if(!pressT)return;const dt=Date.now()-pressT;pressT=0;if(dt<350){tapMode=true;wantStop=false;micUI();if(listening)bar('Gravando · toque em Enviar');return}stopRec()};
+fab.addEventListener('pointerup',soltou);fab.addEventListener('pointercancel',soltou);
+fab.addEventListener('contextmenu',e=>e.preventDefault());
+$('#gkb').innerHTML=KBD;$('#gkb').onclick=()=>{abrir();$('#gtext').focus()};
+$('#gmic2').onclick=()=>{if(listening)stopRec();else{tapMode=true;startRec()}};
+$('#gclose').onclick=()=>{if(listening||starting){cancel=true;stopRec()}$('#gsheet').classList.add('hide')};
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(listening||starting){cancel=true;stopRec()}setTimeout(soltarMic,300)}});
 $('#gorg').onclick=()=>organize();
 function keyUI(){$('#gkey').classList.toggle('hide',S.temChave);$('#gmain').classList.toggle('hide',!S.temChave)}
 $('#gkeysave').onclick=async()=>{const k=$('#gkeyin').value.trim();if(!k)return;$('#gkeysave').disabled=true;
 try{await api('salvarChave',k);S.temChave=true;$('#gkeyin').value='';keyUI();toast('Chave salva. Pode falar!')}catch(e){toast('Não consegui salvar a chave')}$('#gkeysave').disabled=false};
 const ctxNow=()=>({hoje:TODAY,ontem:addDays(TODAY,-1),amanha:addDays(TODAY,1),diaSemana:NOW.toLocaleDateString('pt-BR',{weekday:'long'}),cats:cats(),rcats:rcats(),tcats:TCATS,pags:PAGS,hora:hhmm()});
-async function mostrar(r){undo=r.criados;const st=$('#gstatus');
-if(r.transcricao)$('#glive').textContent='Você disse: "'+r.transcricao+'"';
-st.textContent=r.linhas.length?'Registrei:':'Não encontrei gasto, receita, tarefa ou relato do dia nessa fala.';
+function mostrar(r){undo=r.criados;bar('');abrir();
+$('#glive').textContent=r.transcricao?'Você disse: "'+r.transcricao+'"':'';
+$('#gstatus').textContent=r.linhas.length?'Registrei:':'Não encontrei gasto, receita, tarefa ou relato do dia nessa fala.';
 $('#gres').innerHTML=r.linhas.map(l=>`<li>${esc(l)}</li>`).join('');$('#gundo').classList.toggle('hide',!r.linhas.length);
-if(r.linhas.length)toast(r.linhas.length===1?'1 item registrado':r.linhas.length+' itens registrados');await load()}
-function falhou(e,temTexto){const m=String(e&&e.message||e);const st=$('#gstatus');
-st.textContent=/SEM_CHAVE/.test(m)?'Falta salvar a chave do Gemini.':/CHAVE_INVALIDA/.test(m)?'A chave do Gemini não funcionou. Confira se copiou inteira.':/LIMITE/.test(m)?'O limite grátis do Gemini acabou por agora. Tente mais tarde.':temTexto?'Não consegui organizar. Seu texto continua na caixa, toque em "Organizar e registrar" para tentar de novo.':'Não consegui organizar o áudio. Toque em "Gravar de novo" para tentar outra vez.';
+if(r.linhas.length)toast(r.linhas.length===1?'1 item registrado':r.linhas.length+' itens registrados');
+if(r.dados)aplicar(r.dados);else load()}
+function falhou(e,temTexto){const m=String(e&&e.message||e);bar('');abrir();
+$('#gstatus').textContent=/SEM_CHAVE/.test(m)?'Falta salvar a chave do Gemini.':/CHAVE_INVALIDA/.test(m)?'A chave do Gemini não funcionou. Confira se copiou inteira.':/LIMITE/.test(m)?'O limite grátis do Gemini acabou por agora. Tente mais tarde.':temTexto?'Não consegui organizar. Seu texto continua na caixa, toque em "Organizar e registrar" para tentar de novo.':'Não consegui organizar o áudio. Segure Falar e tente outra vez.';
 if(/SEM_CHAVE|CHAVE_INVALIDA/.test(m)){S.temChave=false;keyUI()}}
 function inicio(msg){busy=true;$('#gres').innerHTML='';$('#gundo').classList.add('hide');$('#gorg').disabled=true;$('#gstatus').textContent=msg}
 function fim(){busy=false;$('#gorg').disabled=false}
-async function organize(){const text=$('#gtext').value.trim();if(!text||busy)return;inicio('Organizando...');
-try{const r=await api('organizar',text,ctxNow());$('#gtext').value='';await mostrar(r)}catch(e){falhou(e,true)}finally{fim()}}
-async function organizeAudio(blob,type){if(busy)return;inicio('Enviando o áudio para a IA ouvir e organizar...');$('#glive').textContent='';
+async function organize(){const text=$('#gtext').value.trim();if(!text||busy)return;inicio('Organizando...');bar('Organizando...',true);
+try{const r=await api('organizar',text,ctxNow());$('#gtext').value='';mostrar(r)}catch(e){falhou(e,true)}finally{fim()}}
+async function organizeAudio(blob,type){if(busy)return;inicio('Organizando...');bar('Ouvindo e organizando...',true);
 try{const b64=await new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(',')[1]||'');fr.onerror=no;fr.readAsDataURL(blob)});
-const r=await api('organizarAudio',b64,type,ctxNow());await mostrar(r)}catch(e){falhou(e,false)}finally{fim()}}
+const r=await api('organizarAudio',b64,type,ctxNow());mostrar(r)}catch(e){falhou(e,false)}finally{fim()}}
 $('#gundo').onclick=async()=>{if(!undo)return;const u=undo;undo=null;$('#gundo').disabled=true;
 await run('desfazer',u);$('#gres').innerHTML='';$('#gstatus').textContent='Desfeito. Nada desse registro ficou salvo.';$('#gundo').classList.add('hide');$('#gundo').disabled=false};
 if(!CAN_REC)$('#gmic2').classList.add('hide');else $('#gmic2').classList.remove('hide');
-$('#gfab').classList.remove('hide');micUI();
+$('#gfab').classList.remove('hide');$('#gkb').classList.remove('hide');micUI();
 
-render();if(TOKEN){note('Carregando...');load()}else showConnect();
+{const c=LS('painel_cache');if(c&&TOKEN){try{aplicar(JSON.parse(c),true)}catch(e){}}}
+render();if(TOKEN){if(!loaded)note('Carregando...');load()}else showConnect();
 }
 </script>
 </body>
