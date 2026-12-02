@@ -565,6 +565,12 @@ await run('desfazer',u);$('#gres').innerHTML='';$('#gstatus').textContent='Desfe
 if(!CAN_REC)$('#gmic2').classList.add('hide');else $('#gmic2').classList.remove('hide');
 $('#gfab').classList.remove('hide');$('#gkb').classList.remove('hide');micUI();
 
+/* ---------- atualização automática ---------- */
+const BUILD='2026-12-02-3';
+async function checarVersao(){try{const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=await r.json();
+if(v&&v.build&&v.build!==BUILD&&!listening&&!busy){toast('Atualizando o painel...');setTimeout(()=>location.replace(location.pathname+'?v='+encodeURIComponent(v.build)),400)}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checarVersao()});
+setTimeout(checarVersao,800);
 {const c=LS('painel_cache');if(c&&TOKEN){try{aplicar(JSON.parse(c),true)}catch(e){}}}
 render();if(TOKEN){if(!loaded)note('Carregando...');load()}else showConnect();
 }
