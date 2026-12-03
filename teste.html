@@ -175,7 +175,7 @@ tr.tot td{font-weight:600;border-bottom:0}
 #gfab{width:52px;height:52px;min-height:52px;flex:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none;transition:transform .15s;border-radius:99px;padding:0;background:var(--rose);color:var(--onrose);border-color:var(--rose);box-shadow:0 6px 20px var(--shadow);display:grid;place-items:center}
 #gfab svg{width:24px;height:24px}
 #gfab.live{animation:pulse 1.4s infinite;transform:scale(1.1);background:#e5484d;border-color:#e5484d;color:#fff}
-#gsheet,#fdia{position:fixed;right:16px;bottom:92px;z-index:8;width:min(460px,calc(100vw - 32px));max-height:calc(100vh - 120px);overflow:auto;background:var(--card2);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 16px 40px var(--shadow)}
+#gsheet,#fdia,#ajustes{position:fixed;right:16px;bottom:92px;z-index:8;width:min(460px,calc(100vw - 32px));max-height:calc(100vh - 120px);overflow:auto;background:var(--card2);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 16px 40px var(--shadow)}
 #gres{list-style:none;margin:8px 0 0;padding:0}#gres li{padding:8px 0;border-top:1px solid var(--line);font-size:15px}#gres li:first-child{border-top:0}
 #toast{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}
 #toast.show{opacity:1}
@@ -201,7 +201,7 @@ nav svg{width:20px;height:20px;flex:none}
  .wrap{padding-bottom:calc(200px + env(safe-area-inset-bottom))}
  #composer{bottom:calc(76px + env(safe-area-inset-bottom));width:calc(100vw - 20px)}
  nav{padding-top:4px}
- #gsheet,#fdia{bottom:calc(140px + env(safe-area-inset-bottom));max-height:calc(100vh - 190px)}
+ #gsheet,#fdia,#ajustes{bottom:calc(140px + env(safe-area-inset-bottom));max-height:calc(100vh - 190px)}
  #recbar{bottom:calc(150px + env(safe-area-inset-bottom))}
  #toast{bottom:calc(210px + env(safe-area-inset-bottom))}
  h1{font-size:28px}
@@ -230,7 +230,8 @@ nav svg{width:20px;height:20px;flex:none}
 .trend .col span{font-size:12px;color:var(--mut)}
 .trend .col.sel span{color:var(--ink);font-weight:600}
 .search{margin-bottom:8px}
-#fdia{z-index:10}
+#fdia,#ajustes{z-index:10}
+.zl{display:grid;gap:2px;margin:8px 0}.zl label{display:flex;align-items:center;gap:10px;min-height:40px;font-size:15px;color:var(--ink)}.zl label span{color:var(--mut);font-size:13px;margin-left:auto}
 .hab{display:flex;gap:4px;margin-top:4px}.hab i{width:10px;height:10px;border-radius:50%;background:var(--field);border:1px solid var(--line)}.hab i.ok{background:var(--ok);border-color:var(--ok)}.hab i.off{opacity:.25}
 .streak{font-size:12px;color:var(--ok);white-space:nowrap}
 .pill.warnp{color:var(--warn);border-color:var(--warn)}
@@ -248,7 +249,7 @@ nav svg{width:20px;height:20px;flex:none}
 </head>
 <body>
 <div class="wrap">
-<header class="row between" style="align-items:flex-start;flex-wrap:nowrap"><div><h1 id="hello">Olá, Robson</h1><div class="sub" id="today"></div></div><button class="tema" id="tema" aria-label="Mudar tema"></button></header>
+<header class="row between" style="align-items:flex-start;flex-wrap:nowrap"><div><h1 id="hello">Olá, Robson</h1><div class="sub" id="today"></div></div><div class="row" style="gap:8px;flex:none"><button class="tema" id="tema" aria-label="Mudar tema"></button><button class="tema" id="ajbtn" aria-label="Ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div></header>
 <div id="note"></div>
 <div id="conn" class="card hide" style="margin-bottom:16px;border-color:var(--rose)">
   <h2>Conectar este aparelho</h2>
@@ -522,6 +523,17 @@ nav svg{width:20px;height:20px;flex:none}
   <div class="meta" id="fdres" style="margin:6px 0 10px"></div>
   <ul class="list" id="fdlist"></ul>
   <div class="row" style="margin-top:12px;flex-wrap:wrap"><button class="pri" id="fdmove" style="flex:1 1 200px">Passar marcadas para amanhã</button><button id="fddiario" style="flex:1 1 160px">Contar como foi o dia</button></div>
+</div>
+<div id="ajustes" class="hide" role="dialog" aria-label="Ajustes">
+  <div class="row between"><h2 style="margin:0">Ajustes</h2><button class="ghost x" id="ajclose" aria-label="Fechar">✕</button></div>
+  <h3 style="margin-top:14px">E-mail dos avisos</h3>
+  <div class="meta">Resumo diário das 7h e link de acesso vão para este e-mail.</div>
+  <form id="f-email" class="row" style="margin-top:8px"><input id="aj-email" type="email" inputmode="email" autocomplete="email" aria-label="E-mail dos avisos"><button>Salvar</button></form>
+  <h3 style="margin-top:20px">Apagar dados</h3>
+  <div class="meta">Marque o que quer apagar. Antes de apagar, uma cópia fica guardada na planilha.</div>
+  <div class="zl" id="aj-lista"></div>
+  <input id="aj-conf" placeholder="Digite APAGAR para confirmar" aria-label="Digite APAGAR para confirmar" autocapitalize="characters">
+  <button class="full" id="aj-zerar" style="margin-top:8px;background:var(--rose);color:var(--onrose);border-color:var(--rose)">Apagar o que está marcado</button>
 </div>
 <div id="toast" role="status"></div>
 
@@ -858,6 +870,15 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('button')
  if(b.dataset.kdel!==undefined&&b.dataset.kdel!==''){const i=+b.dataset.kdel;arm(b,()=>{const l=contas().slice();l.splice(i,1);salvarContas(l,'Conta excluída')})}
  if(b.dataset.imp){ev.stopPropagation();$('#cmenu').classList.remove('hide');window.scrollTo&&0}
  if(b.id==='h-fechar'||b.id==='h-fechar2')abrirFechar()});
+/* ---- ajustes: e-mail e apagar dados ---- */
+const ZERAR=[['Despesas','Gastos',()=>S.desp.length],['Receitas','Receitas',()=>S.rec.length],['Tarefas','Tarefas (e eventos que o app criou na Agenda)',()=>S.tar.length],['Diario','Diário',()=>S.diario.length],['Rotina','Rotina e hábitos',()=>S.rot.length],['Recorrentes','Contas fixas e tarefas que repetem',()=>S.recorr.length],['Metas','Metas',()=>S.metas.length],['cartoes','Cartões de crédito',()=>cartoes().length],['contas','Contas bancárias',()=>contas().length],['limites','Limites por categoria',()=>Object.keys(lims()).length]];
+function abrirAjustes(){$('#aj-email').value=S.cfg.email||'';$('#aj-conf').value='';
+$('#aj-lista').innerHTML=ZERAR.map(([k,n,c])=>`<label><input type="checkbox" class="chk" data-zr="${k}">${n}<span>${c()}</span></label>`).join('');$('#ajustes').classList.remove('hide')}
+$('#ajbtn').onclick=abrirAjustes;$('#ajclose').onclick=()=>$('#ajustes').classList.add('hide');
+$('#f-email').onsubmit=async ev=>{ev.preventDefault();const e=$('#aj-email').value.trim();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)){toast('E-mail inválido');return}if(await saveCfg('email',e))toast('E-mail salvo')};
+$('#aj-zerar').onclick=async()=>{const t=[...document.querySelectorAll('[data-zr]:checked')].map(i=>i.dataset.zr);if(!t.length){toast('Marque o que quer apagar');return}
+if($('#aj-conf').value.trim().toUpperCase()!=='APAGAR'){toast('Digite APAGAR para confirmar');$('#aj-conf').focus();return}
+$('#aj-zerar').disabled=true;if(await runD('zerarDados',t)){toast('Pronto, apagado. A cópia ficou guardada na planilha.');$('#ajustes').classList.add('hide')}$('#aj-zerar').disabled=false};
 /* ---- fechar o dia ---- */
 function abrirFechar(){const ts=tarDe(TODAY);const pend=sortT(ts.filter(t=>t.status!=='feito'));const feitas=ts.length-pend.length;
 const bl=blocosDe(TODAY);const rf=bl.filter(b=>S.rotDia.includes(b.id)).length;
@@ -1102,7 +1123,7 @@ if(!CAN_REC)$('#gmic2').classList.add('hide');
 $('#gfab').classList.remove('hide');micUI();renderPrev();
 
 /* ---------- atualização automática ---------- */
-const BUILD='2026-12-02-17';
+const BUILD='2026-12-02-18';
 /* ---------- tema claro/escuro ---------- */
 const SOL='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
 const LUA='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
